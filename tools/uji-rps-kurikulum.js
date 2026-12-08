@@ -11,8 +11,9 @@ const SEM = "ganjil-2026-2027";
 const telaah = { template: "sebagian", cek: [1,1,1,1,1,1,1,1,0,1,0,1,1].map(Boolean), skor: 84.6, keputusan: "revisi", catatan: "Lengkapi referensi", oleh: "Kaprodi", jabatan: "Ketua Program Studi", waktu: "2026-11-01T02:00:00Z", versi: 1 };
 const RPS = [
   { id: "R1", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", semesterMk: "I", nipDosen: "0901", namaDosen: "Dosen A", versi: 1, diunggahAt: "2026-10-01T02:00:00Z", disetorAt: "2026-10-01T02:00:00Z", status: "revisi", cekDosen: [], telaah, catatanPimpinan: [] },
-  { id: "R2", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM102", namaMk: "Patofisiologi", sks: "2", semesterMk: "III", nipDosen: "0901", namaDosen: "Dosen A", versi: 2, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-09-01T02:00:00Z", status: "diajukan", cekDosen: [true, true], catatanPimpinan: [] },
+  { id: "R2", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM102", namaMk: "Patofisiologi", sks: "2", semesterMk: "III", nipDosen: "0901", namaDosen: "Dosen A", versi: 2, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-09-01T02:00:00Z", status: "diajukan", cekDosen: [true, true], catatanPimpinan: [], telaah: Object.assign({}, telaah, { versi: 1 }), catatanKajur: { catatan: "Tambahkan rubrik praktikum", jabatan: "Ketua Jurusan", waktu: "2026-10-06T02:00:00Z" }, riwayat: [{ aksi: "unggah", versi: 1, oleh: "Dosen A", waktu: "2026-09-01T02:00:00Z" }, { aksi: "perlu revisi", versi: 1, oleh: "Kaprodi", waktu: "2026-09-10T02:00:00Z" }, { aksi: "unggah", versi: 2, oleh: "Dosen A", waktu: "2026-10-05T02:00:00Z" }] },
   { id: "R3", semester: SEM, prodiId: "d3-tlm", kodeMk: "", namaMk: "MK di luar SIAKAD", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-10-05T02:00:00Z", status: "disetujui", telaah: Object.assign({}, telaah, { keputusan: "disetujui", template: "sesuai", cek: Array(13).fill(true), skor: 100 }), catatanPimpinan: [{ jabatanKey: "direktur", jabatan: "Direktur", catatan: "Baik" }] }
+  ,{ id: "R4", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM104", namaMk: "Kimia Klinik", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-07T02:00:00Z", disetorAt: "2026-10-07T02:00:00Z", status: "diajukan", catatanPimpinan: [], milikSendiri: false }
 ];
 const MK = [
   { prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", semesterMk: "I", namaDosen: "Dosen A", nidn: ["0901"] },
@@ -108,19 +109,44 @@ const kontrasJs = () => {
   catat(posts.length === 0 && /Nama mata kuliah/.test(await toastTeks(pg)), "Dosen: nama MK < 3 huruf ditolak");
   await pg.fill("#uNama", "Biologi Sel"); await pg.click("#uGo"); await tunggu(pg, 700);
   catat(posts.length === 1 && posts[0].file && posts[0].file.mime === "application/pdf" && posts[0].cekDosen.length === 13, "Dosen: unggah PDF valid terkirim lengkap");
+  const tim = pg.locator("tr", { hasText: "Kimia Klinik" });
+  catat(await tim.locator("text=Tim pengajar").count() === 1 && await tim.locator("[data-hapus]").count() === 0 && await tim.locator("[data-ubah]").count() === 1, "Dosen: RPS tim pengajar tampil (tanpa tombol Hapus, bisa unggah perbaikan)");
+  /* alur perbaikan: masukan Kaprodi (R1 perlu revisi) dan masukan Kajur setelah unggahan terakhir (R2) */
+  await pg.$$eval(".modal-bg", e => e.forEach(x => x.remove()));
+  catat(await pg.locator("text=RPS yang perlu diperbaiki (2)").count() === 1, "Dosen: 2 RPS perlu diperbaiki (masukan Kaprodi dan Ketua Jurusan) tampil");
+  catat(await pg.locator("text=Tambahkan rubrik praktikum").count() >= 1 && await pg.locator("text=Lengkapi referensi").count() >= 1, "Dosen: isi masukan Kaprodi dan Ketua Jurusan terbaca");
+  posts = []; await pg.locator('[data-ubah="R1"]').first().click(); await tunggu(pg);
+  catat(await pg.locator("h2", { hasText: "Unggah perbaikan RPS" }).count() === 1, "Dosen: formulir Unggah perbaikan terbuka dengan masukan");
+  await pg.click("#uGo"); await tunggu(pg, 400);
+  catat(posts.length === 0 && /hasil perbaikan/.test(await toastTeks(pg)), "Dosen: perbaikan tanpa berkas baru ditolak");
+  await pg.setInputFiles("#uFile", { name: "rps-v2.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 v2") });
+  await pg.click("#uGo"); await tunggu(pg, 700);
+  catat(posts.length === 1 && posts[0].id === "R1" && posts[0].file, "Dosen: unggah perbaikan R1 terkirim sebagai versi baru");
+  await tunggu(pg, 800); await pg.$$eval(".modal-bg", e => e.forEach(x => x.remove()));
+  await pg.locator('[data-riwayat="R2"]').click(); await tunggu(pg, 500);
+  catat(await pg.locator(".modal td", { hasText: "Dikembalikan untuk revisi" }).count() === 1, "Dosen: riwayat RPS tampil");
   catat(pg._err.length === 0, "Dosen: tanpa galat JS " + pg._err.join("|"));
   await pg.context().close();
 
   /* ===== 2. KAPRODI ===== */
   pg = await buka(b, SES.prodi, "#/rps");
-  catat(await pg.locator("text=di luar daftar SIAKAD").count() === 1, "Kaprodi: RPS di luar SIAKAD tampil");
-  await pg.click('[data-telaah="1"]'); await tunggu(pg); posts = [];
+  catat(await pg.locator("text=di luar daftar SIAKAD").count() >= 1, "Kaprodi: RPS di luar SIAKAD tampil");
+  await pg.locator("tr", { hasText: "Kimia Klinik" }).locator("[data-telaah]").click(); await tunggu(pg); posts = [];
   await pg.click("#tRev"); await tunggu(pg, 400);
   catat(posts.length === 0 && /Template RPS OBE/.test(await toastTeks(pg)), "Kaprodi: telaah tanpa penilaian template ditolak");
   await pg.click('#tTpl button[data-v="sebagian"]'); await pg.click("#tRev"); await tunggu(pg, 400);
   catat(posts.length === 0 && /catatan perbaikan/.test(await toastTeks(pg)), "Kaprodi: revisi tanpa catatan ditolak");
   await pg.fill("#tCat", "Perbaiki CPMK"); await pg.click("#tRev"); await tunggu(pg, 600);
   catat(posts.length === 1 && posts[0].keputusan === "revisi" && posts[0].cek.length === 13 && posts[0].prodiId === "d3-tlm", "Kaprodi: revisi terkirim");
+  await pg.$$eval(".modal-bg", e => e.forEach(x => x.remove()));
+  const pertama = await pg.$eval("table tbody tr td b", e => e.textContent);
+  catat(["Patofisiologi", "Kimia Klinik"].includes(pertama), "Kaprodi: unggahan perbaikan (menunggu telaah) di urutan teratas — " + pertama);
+  catat(await pg.locator("button", { hasText: "Telaah ulang" }).count() === 1, "Kaprodi: tombol Telaah ulang untuk unggahan perbaikan");
+  await pg.locator("button", { hasText: "Telaah ulang" }).click(); await tunggu(pg);
+  catat(await pg.locator("text=unggahan perbaikan versi 2").count() === 1 && await pg.locator(".modal >> text=Tambahkan rubrik praktikum").count() === 1, "Kaprodi: telaah ulang menampilkan versi dan masukan sebelumnya");
+  posts = []; await pg.click('#tTpl button[data-v="sesuai"]'); await pg.click("#tOk"); await tunggu(pg, 600);
+  catat(posts.length === 1 && posts[0].keputusan === "disetujui" && posts[0].id === "R2", "Kaprodi: perbaikan divalidasi (Setujui) terkirim");
+  await pg.$$eval(".modal-bg", e => e.forEach(x => x.remove()));
   await pg.click('#rTabs button[data-t="1"]'); await tunggu(pg, 700);
   catat(await pg.locator("text=Daftar dosen").count() > 0, "Kaprodi: tab Daftar dosen tampil");
   catat(pg._err.length === 0, "Kaprodi: tanpa galat JS " + pg._err.join("|"));
@@ -134,6 +160,11 @@ const kontrasJs = () => {
     catat(k === "kajur" ? baris === 2 : baris === 20, `${k}: rekap ${baris} baris program studi`);
     await pg.click('a[data-pr="d3-tlm"]'); await tunggu(pg, 700);
     catat(await pg.locator("text=Biologi Sel").count() === 1, k + ": daftar RPS D3 TLM memuat MK belum diunggah");
+    if (k === "kajur") {
+      posts = []; await pg.locator("[data-catat]").first().click(); await tunggu(pg);
+      await pg.fill("#cIsi", "Sesuaikan CPL dengan kurikulum 2025"); await pg.click("#cGo"); await tunggu(pg, 600);
+      catat(posts.length === 1 && posts[0].action === "rpsCatatan" && /CPL/.test(posts[0].catatan), "kajur: masukan untuk dosen terkirim");
+    }
     await pg.click('#rTabs button[data-t="2"]'); await tunggu(pg, 700);
     if (k === "kapus") { await pg.click('#rTabs button[data-t="3"]'); await tunggu(pg, 700); catat(await pg.$("#mImp") !== null, "kapus: tab Mata kuliah (SIAKAD)"); }
     catat(pg._err.length === 0, k + ": tanpa galat JS " + pg._err.join("|"));

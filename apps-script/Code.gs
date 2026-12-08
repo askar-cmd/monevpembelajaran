@@ -253,13 +253,22 @@ function tulisRps_(x) {
   sh.getRange(x.baris, 8).setNumberFormat("@").setValue(x.nipDosen);
 }
 const kunciMk_ = (kode, nama) => (String(kode || "").trim() || String(nama || "").trim()).toLowerCase().replace(/\s+/g, " ");
-/* Siapa yang boleh melihat satu RPS: dosen pemilik, Ketua Program Studi prodinya, Ketua Jurusan jurusannya, pimpinan */
+/* Tim pengajar: dosen yang tercatat sebagai pengampu mata kuliah yang sama (program studi + kode/nama MK) pada daftar
+ * mata kuliah berjalan (impor SIAKAD). Satu RPS cukup diunggah satu anggota tim; seluruh anggota tim dapat melihat RPS,
+ * masukan penelaah, dan mengunggah perbaikannya. mk = hasil bacaMk_ (opsional, agar tidak dibaca berulang). */
+function anggotaTim_(x, nip, mk) {
+  if (!x || !nip) return false;
+  if (x.nipDosen === nip) return true;
+  const k = kunciMk_(x.kodeMk, x.namaMk);
+  return (mk || bacaMk_(x.semester)).some(m => m.prodiId === x.prodiId && kunciMk_(m.kodeMk, m.namaMk) === k && m.nidn.indexOf(nip) >= 0);
+}
+/* Siapa yang boleh melihat satu RPS: dosen pemilik dan anggota tim pengajarnya, Ketua Program Studi prodinya, Ketua Jurusan jurusannya, pimpinan */
 function bolehLihatRps_(q, x) {
   if (q.prodiId === x.prodiId && checkPin_(x.prodiId, q.pin, q.nip)) return true;
   const m = manajemen_(q);
   if (m) return m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan;
   const d = dosenAuth_(q.nip, q.pin);
-  return !!d && d.nip === x.nipDosen;
+  return !!d && anggotaTim_(x, d.nip);
 }
 const tanpaBaris_ = x => { const y = Object.assign({}, x); delete y.baris; return y; };
 
@@ -315,7 +324,8 @@ function getModul_(p) {
     if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", data: semua.filter(x => x.prodiId === p.prodiId).map(tanpaBaris_) };
     if (p.mode === "dosen") {
       const d = dosenAuth_(p.nip, p.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
-      return { ok: true, peran: "dosen", data: semua.filter(x => x.nipDosen === d.nip).map(tanpaBaris_) };
+      const mk = bacaMk_(p.semester);
+      return { ok: true, peran: "dosen", data: semua.filter(x => anggotaTim_(x, d.nip, mk)).map(x => Object.assign(tanpaBaris_(x), { milikSendiri: x.nipDosen === d.nip })) };
     }
     const m = manajemen_(p); if (!m) return { ok: false, error: "Silakan masuk terlebih dahulu" };
     return { ok: true, peran: m.role, data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan).map(tanpaBaris_) };
@@ -399,12 +409,12 @@ function postModul_(b) {
     const semua = bacaRps_(), k = kunciMk_(kodeMk, namaMk);
     let x = b.id ? semua.find(r => r.id === String(b.id)) : null;
     if (b.id && !x) return { ok: false, error: "Data RPS tidak ditemukan" };
-    if (x && x.nipDosen !== d.nip) return { ok: false, error: "RPS ini diunggah oleh dosen lain" };
+    if (x && !anggotaTim_(x, d.nip)) return { ok: false, error: "RPS ini diunggah oleh dosen lain yang bukan anggota tim pengajar Anda" };
     const kembar = semua.find(r => r !== x && r.semester === b.semester && r.prodiId === b.prodiId && kunciMk_(r.kodeMk, r.namaMk) === k);
-    if (kembar) return { ok: false, error: "RPS mata kuliah ini untuk program studi tersebut sudah diunggah oleh " + kembar.namaDosen + ". Satu mata kuliah cukup satu RPS (diunggah dosen koordinator)." };
+    if (kembar) return { ok: false, error: "RPS mata kuliah ini untuk program studi tersebut sudah diunggah oleh " + kembar.namaDosen + ". Satu mata kuliah cukup satu RPS" + (anggotaTim_(kembar, d.nip) ? "; RPS itu sudah tampil di halaman RPS Saya Anda sebagai RPS tim pengajar." : " (diunggah dosen koordinator).") };
     const now = new Date().toISOString();
     if (!x) x = { id: "R" + Utilities.formatDate(new Date(), "Asia/Makassar", "yyMMddHHmmss") + Math.floor(Math.random() * 900 + 100), semester: b.semester, prodiId: b.prodiId, nipDosen: d.nip, versi: 0, riwayat: [], catatanPimpinan: [], fileId: "" };
-    Object.assign(x, { kodeMk: kodeMk, namaMk: namaMk, sks: String(b.sks || "").slice(0, 10), semesterMk: String(b.semesterMk || "").slice(0, 10), namaDosen: d.nama, dosenTim: String(b.dosenTim || "").slice(0, 500),
+    Object.assign(x, { kodeMk: kodeMk, namaMk: namaMk, sks: String(b.sks || "").slice(0, 10), semesterMk: String(b.semesterMk || "").slice(0, 10), namaDosen: x.namaDosen || d.nama, dosenTim: String(b.dosenTim || "").slice(0, 500),
       cekDosen: (Array.isArray(b.cekDosen) ? b.cekDosen : []).slice(0, JUMLAH_KOMPONEN_RPS).map(v => !!v) });
     const f = b.file;
     if (f && f.base64) {
