@@ -15,6 +15,9 @@ const RPS = [
   { id: "R3", semester: SEM, prodiId: "d3-tlm", kodeMk: "", namaMk: "MK di luar SIAKAD", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-10-05T02:00:00Z", status: "disetujui", telaah: Object.assign({}, telaah, { keputusan: "disetujui", template: "sesuai", cek: Array(13).fill(true), skor: 100 }), catatanPimpinan: [{ jabatanKey: "direktur", jabatan: "Direktur", catatan: "Baik" }] }
   ,{ id: "R4", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM104", namaMk: "Kimia Klinik", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-07T02:00:00Z", disetorAt: "2026-10-07T02:00:00Z", status: "diajukan", catatanPimpinan: [], milikSendiri: false }
 ];
+const KK = [
+  { id: "KK1", jenis: "kontrak", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", nipDosen: "0901", namaDosen: "Dosen A", versi: 1, diunggahAt: "2026-10-02T02:00:00Z", disetorAt: "2026-10-02T02:00:00Z", status: "diajukan", cekDosen: [], catatanPimpinan: [], riwayat: [{ aksi: "unggah", versi: 1, oleh: "Dosen A", waktu: "2026-10-02T02:00:00Z" }] }
+];
 const MK = [
   { prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", semesterMk: "I", namaDosen: "Dosen A", nidn: ["0901"] },
   { prodiId: "d3-tlm", kodeMk: "TLM102", namaMk: "Patofisiologi", sks: "2", semesterMk: "III", namaDosen: "Dosen A", nidn: ["0901"] },
@@ -40,6 +43,8 @@ async function server(route) {
   const lama = mode === "lama" && /^(rps|mk|dosen|kurikulum)/.test(a);
   if (lama) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: false, error: "Aksi '" + a + "' tidak dikenal server. Kode Apps Script kemungkinan masih versi lama." }) });
   if (mode === "lamaDosen" && a === "dosenList") return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: false, error: "Aksi 'dosenList' tidak dikenal server." }) });
+  const jenis = u.searchParams.get("jenis") || "rps";
+  if (a === "rpsList") return route.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({ ok: true, data: mode === "tanpaJenis" || jenis === "rps" ? RPS : KK }, mode === "tanpaJenis" ? {} : { jenis })) });
   const data = { rpsList: RPS, mkList: MK, kurikulumList: KUR, dosenList: [{ nidn: "0901", nama: "Dosen A", homebase: "d3-tlm", aktif: true, pinAwal: true }] }[a];
   return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: data || (["publik","list","get"].includes(a) ? {} : []) }) });
 }
@@ -81,7 +86,7 @@ const kontrasJs = () => {
   let pg = await buka(b, SES.dosen, "#/rps");
   let h1 = await pg.$eval("h1", e => e.textContent).catch(() => "");
   catat(h1 === "RPS Saya", "Dosen: judul " + h1);
-  catat(await pg.locator("text=Mata kuliah yang belum ada RPS-nya (1)").count() === 1, "Dosen: daftar MK belum ber-RPS = 1");
+  catat(await pg.locator("text=Mata kuliah yang belum memiliki RPS (1)").count() === 1, "Dosen: daftar MK belum ber-RPS = 1");
   await pg.click("#rBaru"); await tunggu(pg);
   posts = [];
   await pg.fill("#uNama", "Biologi Sel");
@@ -204,6 +209,32 @@ const kontrasJs = () => {
   catat(pg._err.length === 0, "Kurikulum monitor: tanpa galat JS " + pg._err.join("|"));
   await pg.context().close();
 
+  /* ===== 4b. KONTRAK KULIAH (alur sama dengan RPS) ===== */
+  pg = await buka(b, SES.dosen, "#/rps/kontrak");
+  h1 = await pg.$eval("h1", e => e.textContent).catch(() => "");
+  catat(h1 === "Kontrak Kuliah Saya" && await pg.locator("#rJenis a.on", { hasText: "Kontrak Kuliah" }).count() === 1, "Kontrak: dosen membuka halaman Kontrak Kuliah Saya — " + h1);
+  catat(await pg.locator("text=Mata kuliah yang belum memiliki kontrak kuliah (2)").count() === 1, "Kontrak: 2 MK belum ada kontrak kuliahnya (terpisah dari RPS)");
+  await pg.click("#rBaru"); await tunggu(pg);
+  catat(await pg.$$eval(".modal [data-c]", e => e.length) === 10, "Kontrak: formulir unggah memakai 10 komponen kontrak kuliah");
+  posts = []; await pg.fill("#uNama", "Patofisiologi");
+  await pg.setInputFiles("#uFile", { name: "kontrak.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await pg.click("#uGo"); await tunggu(pg, 700);
+  catat(posts.length === 1 && posts[0].jenis === "kontrak" && posts[0].cekDosen.length === 10, "Kontrak: unggahan terkirim dengan jenis kontrak");
+  await pg.context().close();
+  pg = await buka(b, SES.prodi, "#/rps/kontrak");
+  await pg.locator("[data-telaah]").first().click(); await tunggu(pg);
+  catat(await pg.locator(".modal >> text=Keselarasan dengan RPS").count() === 1 && await pg.$$eval(".modal [data-c]", e => e.length) === 10, "Kontrak: telaah Kaprodi memakai keselarasan dengan RPS dan 10 komponen");
+  posts = []; await pg.click('#tTpl button[data-v="sebagian"]'); await pg.fill("#tCat", "Bobot penilaian belum sama dengan RPS"); await pg.click("#tRev"); await tunggu(pg, 600);
+  catat(posts.length === 1 && posts[0].jenis === "kontrak" && posts[0].cek.length === 10 && posts[0].keputusan === "revisi", "Kontrak: Kaprodi mengembalikan kontrak kuliah untuk revisi");
+  catat(pg._err.length === 0, "Kontrak: tanpa galat JS " + pg._err.join("|"));
+  await pg.context().close();
+  mode = "tanpaJenis";
+  pg = await buka(b, SES.dosen, "#/rps/kontrak");
+  const tk = await pg.$eval("#rBody", e => e.textContent);
+  catat(/Kontrak Kuliah belum aktif di server/.test(tk) && !/Anatomi/.test(tk), "Kontrak: server lama (tanpa jenis) tidak menampilkan data RPS sebagai kontrak kuliah");
+  await pg.context().close();
+  mode = "normal";
+
   /* ===== 5. SERVER BELUM AKTIF / MATI ===== */
   for (const m of ["mati", "html", "lama"]) {
     mode = m;
@@ -225,7 +256,7 @@ const kontrasJs = () => {
   const temas = ["light", "biru", "hijau", "ungu", "jingga", "dark"];
   const rekapK = {};
   for (const t of temas) {
-    for (const [ses, hash, aksi] of [[SES.kapus, "#/rps", null], [SES.kapus, "#/rps", "tab1"], [SES.prodi, "#/rps", "telaah"], [SES.dosen, "#/rps", "unggah"], [SES.prodi, "#/kurikulum", null], [SES.kapus, "#/kurikulum", null]]) {
+    for (const [ses, hash, aksi] of [[SES.kapus, "#/rps", null], [SES.kapus, "#/rps", "tab1"], [SES.prodi, "#/rps", "telaah"], [SES.dosen, "#/rps", "unggah"], [SES.prodi, "#/kurikulum", null], [SES.kapus, "#/kurikulum", null], [SES.dosen, "#/rps/kontrak", null], [SES.kapus, "#/rps/kontrak", null]]) {
       pg = await buka(b, ses, hash, t);
       if (aksi === "tab1") { await pg.click('a[data-pr="d3-tlm"]'); await tunggu(pg, 600); }
       if (aksi === "telaah") { await pg.click('[data-telaah="0"]'); await tunggu(pg); }
