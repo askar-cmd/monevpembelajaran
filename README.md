@@ -146,7 +146,7 @@ Agar evaluasi lebih akuntabel, format Genap 2025/2026 dikembangkan sebagai berik
 - **Mata kuliah berjalan** (sheet `MataKuliah`) diimpor Kapusbangdik dari SIAKAD (tempel dari Excel) sebagai acuan cakupan RPS dan daftar "RPS Saya" setiap dosen.
 - **Monev Kurikulum** (`assets/js/kurikulum.js`): Ketua Program Studi mengisi jumlah sks lulus, tahun kurikulum, nomor SK penetapan, pejabat yang menetapkan, semester mulai digunakan, tanggal mulai/selesai workshop, serta mengunggah SK, dokumen kurikulum, dan laporan workshop.
 - Konfigurasi di `config.js`: `rps.templateObeUrl` (tautan templat), `rps.batasPenyetoran` (batas per semester), `sksMinimal` (acuan, wajib diverifikasi).
-- **Aktivasi server**: tempel `Code.gs` baru → jalankan fungsi `izinkanDrive` sekali (izin Google Drive; membuat folder "Monev Pembelajaran — Berkas RPS") → Terapkan → Kelola deployment → Versi baru.
+- **Aktivasi server**: tempel `Code.gs` baru → jalankan fungsi `izinkanDrive` sekali (izin Google Drive; membuat folder "Monev Pembelajaran — Berkas RPS" serta sheet Dosen, MataKuliah, RPS, dan Kurikulum) → Terapkan → Kelola deployment → Versi baru. Langkah rinci: `docs/PANDUAN_DEPLOY_RPS_KURIKULUM.md`.
 
 ## 8. Target dan ambang
 

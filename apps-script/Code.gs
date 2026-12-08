@@ -178,14 +178,25 @@ const JUMLAH_KOMPONEN_RPS = 13;
 const MAKS_BERKAS_RPS = 8 * 1024 * 1024; // 8 MB
 const MIME_RPS = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"];
 
-function izinkanDrive() { const f = folderRps_(); Logger.log("Folder berkas RPS: " + f.getName() + " — " + f.getUrl()); }
+/* Jalankan SEKALI setelah menempel Code.gs versi Monev RPS/Kurikulum: meminta izin Google Drive, membuat folder berkas,
+ * dan menyiapkan sheet Dosen, MataKuliah, RPS, dan Kurikulum (bila belum ada). Aman dijalankan ulang. */
+function izinkanDrive() {
+  const f = folderRps_();
+  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM]].forEach(x => {
+    const sh = lembar_(x[0], x[1]);
+    if (x[0] === "Dosen") sh.getRange("A:A").setNumberFormat("@"); // NIDN berawalan 0 tidak boleh hilang
+  });
+  Logger.log("Folder berkas RPS dan kurikulum: " + f.getName() + " — " + f.getUrl());
+  Logger.log("Sheet Dosen, MataKuliah, RPS, dan Kurikulum siap. Lanjutkan: Terapkan → Kelola deployment → Versi baru.");
+}
 function lembar_(nama, kolom) {
   const ss = SpreadsheetApp.getActive();
   const sh = ss.getSheetByName(nama) || ss.insertSheet(nama);
   if (sh.getLastRow() < 1) { sh.appendRow(kolom); sh.setFrozenRows(1); }
   return sh;
 }
-const idDosen_ = x => String(x || "").replace(/\s+/g, "");
+/* NIDN 10 digit sering berawalan 0; bila sel terbaca sebagai angka (diketik manual di sheet), nol di depan dikembalikan */
+const idDosen_ = x => typeof x === "number" ? String(x).padStart(10, "0") : String(x || "").replace(/\s+/g, "");
 const validIdDosen_ = x => /^\d{10,18}$/.test(idDosen_(x));
 function bacaDosen_() {
   const v = lembar_("Dosen", KOLOM_DOSEN).getDataRange().getValues(), out = [];
@@ -209,7 +220,7 @@ function pengelolaDosen_(q) {
 }
 function bacaMk_(sem) {
   const v = lembar_("MataKuliah", KOLOM_MK).getDataRange().getValues(), out = [];
-  for (let i = 1; i < v.length; i++) if (v[i][0] === sem) out.push({ semester: sem, prodiId: String(v[i][1]), kodeMk: String(v[i][2] || ""), namaMk: String(v[i][3] || ""), sks: String(v[i][4] || ""), semesterMk: String(v[i][5] || ""), kelas: String(v[i][6] || ""), nidn: String(v[i][7] || "").split(/[,;\s]+/).map(idDosen_).filter(Boolean), namaDosen: String(v[i][8] || "") });
+  for (let i = 1; i < v.length; i++) if (v[i][0] === sem) out.push({ semester: sem, prodiId: String(v[i][1]), kodeMk: String(v[i][2] || ""), namaMk: String(v[i][3] || ""), sks: String(v[i][4] || ""), semesterMk: String(v[i][5] || ""), kelas: String(v[i][6] || ""), nidn: (typeof v[i][7] === "number" ? idDosen_(v[i][7]) : String(v[i][7] || "")).split(/[,;\s]+/).map(x => idDosen_(x)).filter(Boolean), namaDosen: String(v[i][8] || "") });
   return out;
 }
 function folderRps_() {
