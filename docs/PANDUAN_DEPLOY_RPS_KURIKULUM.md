@@ -20,8 +20,12 @@ Apps Script → Run workflow**). Workflow menempel `Code.gs`, mempertahankan man
 Penyiapan satu kali oleh pemilik akun Apps Script:
 
 1. Aktifkan **Google Apps Script API** di https://script.google.com/home/usersettings.
-2. Beri izin kepada clasp (alat resmi Google untuk Apps Script) dan simpan berkas kredensialnya sebagai
-   rahasia GitHub **`CLASPRC_JSON`** (Settings → Secrets and variables → Actions).
+2. Buat kredensial clasp (alat resmi Google untuk Apps Script) tanpa memasang apa pun di komputer:
+   buka https://shell.cloud.google.com (Google Cloud Shell, masuk dengan akun pemilik Apps Script), lalu ketik
+   `npx @google/clasp@3.4.1 login --no-localhost`. Buka tautan yang muncul, klik **Izinkan**, salin alamat
+   `http://localhost:8888/?...` dari bilah alamat dan tempel ke Cloud Shell. Ketik `cat ~/.clasprc.json`,
+   salin seluruh isinya ke rahasia GitHub **`CLASPRC_JSON`** (repositori → Settings → Secrets and variables →
+   Actions → New repository secret), lalu ketik `rm ~/.clasprc.json` di Cloud Shell.
 3. Simpan **ID skrip** (Apps Script → Setelan proyek → ID Skrip) sebagai rahasia **`APPS_SCRIPT_ID`**.
 4. Setiap kali kode menambah jenis izin Google baru (mis. Drive), jalankan sekali fungsi izin terkait
    (`izinkanDrive`) di editor Apps Script; workflow memberi peringatan bila server meminta izin.
