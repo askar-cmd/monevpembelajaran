@@ -52,7 +52,12 @@ Bila push gagal karena jaringan, ulangi hingga 4 kali dengan jeda 2, 4, 8, 16 de
 
 ## 5. Bila `apps-script/Code.gs` ikut berubah
 
-GitHub TIDAK memperbarui server. Sampaikan kepada Pak Askar:
+Workflow `Perbarui server Apps Script` (`.github/workflows/deploy-apps-script.yml`) memperbarui server otomatis setelah
+push ke `main`. Periksa hasilnya: `gh api repos/askar-cmd/monevpembelajaran/actions/runs?per_page=3`. Bila sukses,
+laporkan "server diperbarui otomatis". Bila gagal (mis. rahasia CLASPRC_JSON kedaluwarsa), tampilkan galatnya dan
+berikan langkah manual berikut. Bila kode menambah izin Google baru, minta Pak Askar menjalankan fungsi izin sekali.
+
+Langkah manual (cadangan):
 
 1. Buka Google Sheet BasisData → **Ekstensi → Apps Script** → berkas **Kode.gs**.
 2. Hapus seluruh isi, tempel isi `apps-script/Code.gs` yang baru (kirim berkasnya dengan SendUserFile sebagai `.txt`), lalu **Simpan**.

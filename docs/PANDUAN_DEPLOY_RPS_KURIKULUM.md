@@ -10,7 +10,28 @@ Halaman situs (GitHub Pages) sudah memuat menu Monev RPS dan Monev Kurikulum, te
 sedang berjalan masih versi lama dan belum mengenal aksi `rpsList`, `kurikulumList`, dan seterusnya.
 GitHub **tidak** memperbarui Apps Script secara otomatis. Server baru aktif setelah langkah di bawah dijalankan.
 
-## Langkah (± 10 menit, cukup sekali)
+## Cara utama: otomatis dari GitHub
+
+Sejak Desember 2026, workflow `.github/workflows/deploy-apps-script.yml` memperbarui Apps Script setiap kali
+`apps-script/Code.gs` berubah di cabang `main` (atau dijalankan manual: tab **Actions → Perbarui server
+Apps Script → Run workflow**). Workflow menempel `Code.gs`, mempertahankan manifest di server, membuat
+**Versi baru pada deployment yang sama** (URL `/exec` tetap), lalu menguji server.
+
+Penyiapan satu kali oleh pemilik akun Apps Script:
+
+1. Aktifkan **Google Apps Script API** di https://script.google.com/home/usersettings.
+2. Beri izin kepada clasp (alat resmi Google untuk Apps Script) dan simpan berkas kredensialnya sebagai
+   rahasia GitHub **`CLASPRC_JSON`** (Settings → Secrets and variables → Actions).
+3. Simpan **ID skrip** (Apps Script → Setelan proyek → ID Skrip) sebagai rahasia **`APPS_SCRIPT_ID`**.
+4. Setiap kali kode menambah jenis izin Google baru (mis. Drive), jalankan sekali fungsi izin terkait
+   (`izinkanDrive`) di editor Apps Script; workflow memberi peringatan bila server meminta izin.
+
+Keamanan: kredensial hanya tersimpan sebagai rahasia terenkripsi GitHub, tidak pernah ditulis ke repositori
+publik, dan tidak tersedia untuk PR dari fork. Bila kredensial perlu dicabut: https://myaccount.google.com/permissions
+→ hapus akses "clasp". Token yang tidak dipakai 6 bulan dapat kedaluwarsa; ulangi langkah 2 bila workflow gagal login.
+Batas Apps Script: 200 versi per proyek; workflow hanya berjalan bila `Code.gs` berubah.
+
+## Cara manual (cadangan bila workflow gagal) — ± 10 menit
 
 1. **Salin kode terbaru.** Buka `apps-script/Code.gs` di repositori (cabang `main` setelah PR digabung),
    klik **Raw**, lalu pilih semua (Ctrl+A) dan salin (Ctrl+C).

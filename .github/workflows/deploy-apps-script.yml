@@ -43,10 +43,10 @@ jobs:
         run: |
           if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ]; then
             echo "::error::Rahasia CLASPRC_JSON atau APPS_SCRIPT_ID belum diisi. Lihat docs/PANDUAN_DEPLOY_RPS_KURIKULUM.md"; exit 1; fi
-          npm i -g @google/clasp@2.4.2 >/dev/null
+          npm i -g @google/clasp@3.4.1 >/dev/null
           umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
           mkdir -p /tmp/gas && cd /tmp/gas
-          printf '{"scriptId":"%s","rootDir":"."}' "$APPS_SCRIPT_ID" > .clasp.json
+          printf '{"scriptId":"%s","rootDir":".","scriptExtensions":[".gs",".js"]}' "$APPS_SCRIPT_ID" > .clasp.json
 
       - name: Ambil proyek di server dan pastikan aman ditimpa
         working-directory: /tmp/gas
