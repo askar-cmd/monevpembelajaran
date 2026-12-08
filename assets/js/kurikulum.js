@@ -50,7 +50,7 @@
     if (!ses || ses.role === "dosen") { body.innerHTML = `<div class="card empty">Silakan <a href="#" id="kMasuk">masuk</a> sebagai Ketua Program Studi, Ketua Jurusan, atau pimpinan.</div>`; $("#kMasuk").onclick = e => { e.preventDefault(); M.loginModal(null, view); }; return; }
     let list;
     try { list = await muat(); }
-    catch (e) { body.innerHTML = `<div class="card empty">${/tidak dikenal|Semester tidak valid/i.test(e.message) ? "<b>Fitur Monev Kurikulum belum aktif di server.</b><br>Tempel ulang <code>apps-script/Code.gs</code>, jalankan <code>izinkanDrive</code>, lalu buat Versi baru pada deployment yang sama." : "Gagal memuat: " + esc(e.message)}</div>`; return; }
+    catch (e) { body.innerHTML = `<div class="card empty">${/tidak dikenal server|^Aksi tidak dikenal|Semester tidak valid/i.test(e.message) ? "<b>Fitur Monev Kurikulum belum aktif di server.</b><br>Tempel ulang <code>apps-script/Code.gs</code>, jalankan <code>izinkanDrive</code>, lalu buat Versi baru pada deployment yang sama." : "<b>Gagal memuat data.</b><br>" + esc(e.message)}</div>`; return; }
     if (ses.role === "prodi") return viewProdi(body, list);
     return viewMonitor(body, list);
   }
@@ -95,18 +95,29 @@
       <label style="display:flex;gap:8px;margin-top:10px;font-weight:400"><input type="checkbox" id="kBerlaku" style="width:auto" ${!x || x.status === "berlaku" ? "checked" : ""}> Tetapkan sebagai kurikulum yang sedang berlaku (kurikulum lain ditandai tidak berlaku)</label>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" id="kX">Batal</button><button class="btn" id="kGo">Simpan</button></div>`);
     $("#kX", bg).onclick = () => bg.remove();
+    const salahIsi = (sel, m) => { const el = $(sel, bg); if (el) { el.setAttribute("aria-invalid", "true"); el.focus(); el.addEventListener("input", () => el.removeAttribute("aria-invalid"), { once: true }); el.addEventListener("change", () => el.removeAttribute("aria-invalid"), { once: true }); } toast(m, 5000); };
     $("#kGo", bg).onclick = async () => {
       const go = $("#kGo", bg);
+      if (go.disabled) return;
       const data = { id: x ? x.id : "", tahunKurikulum: $("#kTh", bg).value.trim(), sksLulus: $("#kSks", bg).value, nomorSk: $("#kSk", bg).value.trim(), tanggalSk: $("#kTgSk", bg).value,
         pejabatPenetap: $("#kPj", bg).value.trim(), semesterMulai: $("#kSm", bg).value.trim(), workshopMulai: $("#kWm", bg).value, workshopSelesai: $("#kWs", bg).value, berlaku: $("#kBerlaku", bg).checked };
-      if (!/^\d{4}$/.test(data.tahunKurikulum)) return toast("Tahun kurikulum harus 4 digit.");
-      if (!(+data.sksLulus > 0)) return toast("Jumlah sks lulus wajib diisi.");
-      if (!data.nomorSk || !data.pejabatPenetap || !data.semesterMulai) return toast("Nomor SK, pejabat yang menetapkan, dan semester mulai digunakan wajib diisi.");
-      if (data.workshopMulai && data.workshopSelesai && data.workshopSelesai < data.workshopMulai) return toast("Tanggal selesai workshop tidak boleh sebelum tanggal mulai.");
+      const thMaks = new Date().getFullYear() + 1, sks = +data.sksLulus;
+      if (!/^\d{4}$/.test(data.tahunKurikulum) || +data.tahunKurikulum < 1990 || +data.tahunKurikulum > thMaks) return salahIsi("#kTh", `Tahun kurikulum harus 4 digit antara 1990 dan ${thMaks}.`);
+      if (!data.sksLulus) return salahIsi("#kSks", "Jumlah sks lulus wajib diisi.");
+      if (!(Number.isInteger(sks) && sks > 0 && sks <= 300)) return salahIsi("#kSks", "Jumlah sks lulus harus bilangan bulat 1 sampai 300.");
+      if (data.nomorSk.length < 3) return salahIsi("#kSk", "Nomor SK penetapan kurikulum wajib diisi.");
+      if (data.pejabatPenetap.length < 3) return salahIsi("#kPj", "Nama pejabat yang menetapkan kurikulum wajib diisi.");
+      if (!data.semesterMulai) return salahIsi("#kSm", "Semester mulai digunakan wajib diisi.");
+      if (!!data.workshopMulai !== !!data.workshopSelesai) return salahIsi(data.workshopMulai ? "#kWs" : "#kWm", "Isi tanggal mulai dan tanggal selesai workshop kurikulum, atau kosongkan keduanya.");
+      if (data.workshopMulai && data.workshopSelesai < data.workshopMulai) return salahIsi("#kWs", "Tanggal selesai workshop tidak boleh sebelum tanggal mulai.");
+      go.disabled = true;
       try {
         const berkas = {};
-        for (const j of Object.keys(BERKAS)) { const f = await M.Berkas.baca($(`[data-f="${j}"]`, bg).files[0]); if (f) berkas[j] = f; }
-        go.disabled = true; go.textContent = Object.keys(berkas).length ? "Mengunggah…" : "Menyimpan…";
+        for (const j of Object.keys(BERKAS)) {
+          try { const f = await M.Berkas.baca($(`[data-f="${j}"]`, bg).files[0]); if (f) berkas[j] = f; }
+          catch (e) { throw new Error(BERKAS[j] + ": " + e.message); }
+        }
+        go.textContent = Object.keys(berkas).length ? "Mengunggah…" : "Menyimpan…";
         await Api.post(Object.assign({ action: "kurikulumSimpan", prodiId: ses.prodiId, data, berkas }, Api.auth(ses)));
         bg.remove(); toast("Data kurikulum tersimpan."); view();
       } catch (e) { go.disabled = false; go.textContent = "Coba lagi"; toast(e.message, 6000); }
@@ -137,7 +148,7 @@
     body.querySelectorAll("[data-det]").forEach(b => b.onclick = () => rincian(rows[+b.dataset.det], list));
     $("#kXlsx").onclick = () => {
       const h = [["Program studi", "Jurusan", "Jenjang", "Tahun kurikulum", "Status", "Jumlah sks lulus", "Nomor SK penetapan", "Tanggal SK", "Pejabat yang menetapkan", "Semester mulai digunakan", "Workshop mulai", "Workshop selesai", "SK diunggah", "Dokumen kurikulum diunggah", "Laporan workshop diunggah", "Kelengkapan (%)", "Catatan"]];
-      list.filter(x => prodi.some(p => p.id === x.prodiId)).forEach(x => { const p = Data.prodi(x.prodiId); h.push([p.nama, p.jurusan, p.jenjang, x.tahunKurikulum, x.status, +x.sksLulus, x.nomorSk, x.tanggalSk, x.pejabatPenetap, x.semesterMulai, x.workshopMulai, x.workshopSelesai].concat(Object.keys(BERKAS).map(j => x.berkas[j] ? "Ya" : "Tidak")).concat([kelengkapan(x), (x.catatan || []).map(c => c.jabatan + ": " + c.catatan).join(" | ")])); });
+      list.filter(x => prodi.some(p => p.id === x.prodiId)).forEach(x => { const p = Data.prodi(x.prodiId); h.push([p.nama, p.jurusan, p.jenjang, x.tahunKurikulum, x.status, +x.sksLulus, x.nomorSk, x.tanggalSk, x.pejabatPenetap, x.semesterMulai, x.workshopMulai, x.workshopSelesai].concat(Object.keys(BERKAS).map(j => x.berkas && x.berkas[j] ? "Ya" : "Tidak")).concat([kelengkapan(x), (x.catatan || []).map(c => c.jabatan + ": " + c.catatan).join(" | ")])); });
       M.toXlsx([{ name: "Kurikulum", rows: h }]).then(b => M.download("MonevKurikulum_" + M.today() + ".xlsx", b));
     };
   }
