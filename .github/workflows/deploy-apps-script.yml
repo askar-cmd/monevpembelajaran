@@ -12,7 +12,7 @@ name: Perbarui server Apps Script
 on:
   push:
     branches: [main]
-    paths: ["apps-script/**"]
+    paths: ["apps-script/**", ".github/workflows/deploy-apps-script.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -44,7 +44,12 @@ jobs:
           if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ]; then
             echo "::error::Rahasia CLASPRC_JSON atau APPS_SCRIPT_ID belum diisi. Lihat docs/PANDUAN_DEPLOY_RPS_KURIKULUM.md"; exit 1; fi
           npm i -g @google/clasp@3.4.1 >/dev/null
-          umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          # Salinan dari terminal sering menyisipkan baris baru di tengah token; token tidak mengandung spasi,
+          # jadi seluruh spasi/baris baru dibuang lalu JSON-nya diperiksa sebelum dipakai.
+          umask 077; printf '%s' "$CLASPRC_JSON" | tr -d ' \t\r\n' > ~/.clasprc.json
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.env.HOME+"/.clasprc.json","utf8"));const t=(j.tokens&&j.tokens.default)||j;if(!t.refresh_token)throw new Error("refresh_token tidak ada")' \
+            || { echo "::error::Isi rahasia CLASPRC_JSON bukan JSON kredensial clasp yang utuh. Salin ulang satu baris yang diawali {\"tokens\":"; exit 1; }
+          APPS_SCRIPT_ID=$(printf '%s' "$APPS_SCRIPT_ID" | tr -d ' \t\r\n')
           mkdir -p /tmp/gas && cd /tmp/gas
           printf '{"scriptId":"%s","rootDir":".","scriptExtensions":[".gs",".js"]}' "$APPS_SCRIPT_ID" > .clasp.json
 
