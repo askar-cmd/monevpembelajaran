@@ -78,9 +78,9 @@
     const sesNav = Session.get();
     const isKajur = !!(sesNav && sesNav.role === "kajur");
     const isDosen = !!(sesNav && sesNav.role === "dosen");
-    const links = isDosen ? [["#/rps", "RPS Saya"], ["#/dasbor", "Dashboard Institusi"]] : [["#/dasbor", "Dashboard Institusi"], ["#/prodi", "Dashboard Program Studi"]];
+    const links = isDosen ? [["#/rps", "RPS dan Kontrak Kuliah"], ["#/dasbor", "Dashboard Institusi"]] : [["#/dasbor", "Dashboard Institusi"], ["#/prodi", "Dashboard Program Studi"]];
     if (!isKajur && !isDosen) links.push(["#/isi", "Pengisian Instrumen"]);
-    if (!isDosen && Api.enabled()) links.push(["#/rps", "Monev RPS"], ["#/kurikulum", "Monev Kurikulum"]);
+    if (!isDosen && Api.enabled()) links.push(["#/rps", "Monev RPS dan Kontrak Kuliah"], ["#/kurikulum", "Monev Kurikulum"]);
     links.push(["#/laporan", "Laporan"], ["#/pejabat", "Pejabat"], ["#/panduan", "Panduan"]);
     if (isDosen) links.splice(2, links.length - 2, ["#/panduan", "Panduan"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(5, 0, ["#/koreksi", "Koreksi Data"]);
@@ -761,7 +761,7 @@
     if (a === "laporan") return viewLaporan();
     if (a === "pejabat") return window.MONEV_PEJABAT.view();
     if (a === "pengumuman") return window.MONEV_PENGUMUMAN.view();
-    if (a === "rps") return window.MONEV_RPS.view();
+    if (a === "rps") return window.MONEV_RPS.view(b || "rps");
     if (a === "kurikulum") return window.MONEV_KURIKULUM.view();
     if (a === "panduan") return viewPanduan();
     return viewDasbor();

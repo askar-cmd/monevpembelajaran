@@ -164,6 +164,8 @@ function kapusbangdik_(q) { const m = manajemen_(q); return m && (m.role === "ad
  * Sheet "RPS": satu baris per mata kuliah per program studi per semester. Berkas RPS disimpan di
  *   folder Google Drive milik akun pemilik skrip (tidak dibagikan publik); hanya dapat diunduh melalui
  *   aplikasi oleh dosen pemilik, Ketua Program Studi, Ketua Jurusan terkait, dan pimpinan.
+ * Sheet "KontrakKuliah": sama dengan sheet "RPS" (kolom dan alur sama) untuk kontrak kuliah; berkasnya di subfolder
+ *   "Kontrak Kuliah" pada folder berkas RPS. Aksi rps* dengan parameter jenis=kontrak.
  * Sheet "Kurikulum": dokumen kurikulum yang diunggah Ketua Program Studi (SK penetapan, dokumen kurikulum,
  *   laporan workshop kurikulum) beserta datanya. Satu baris per kurikulum; kurikulum baru tidak menghapus yang lama.
  * Fungsi DriveApp memerlukan izin baru: setelah menempel kode ini, jalankan izinkanDrive() sekali.
@@ -175,6 +177,14 @@ const KOLOM_RPS = ["id", "semester", "prodiId", "kodeMk", "namaMk", "sks", "seme
 const KOLOM_KURIKULUM = ["id", "prodiId", "tahunKurikulum", "sksLulus", "nomorSk", "tanggalSk", "pejabatPenetap", "semesterMulai", "workshopMulai", "workshopSelesai", "berkas", "status", "diperbarui", "oleh", "catatan", "riwayat"];
 const JENIS_BERKAS_KURIKULUM = { sk: "SK penetapan kurikulum", kurikulum: "Dokumen kurikulum", workshop: "Laporan workshop kurikulum" };
 const JUMLAH_KOMPONEN_RPS = 13;
+/* Dokumen pembelajaran yang diunggah dosen dengan alur yang sama (unggah, telaah Ketua Program Studi, masukan,
+ * perbaikan, tim pengajar). Aksi rps* menerima parameter jenis ("rps" bawaan, atau "kontrak"); setiap jenis
+ * memakai sheet sendiri dengan kolom yang sama (KOLOM_RPS). */
+const JENIS_DOK = {
+  rps: { sheet: "RPS", label: "RPS", komponen: JUMLAH_KOMPONEN_RPS, awalanId: "R", folder: "", log: "rps" },
+  kontrak: { sheet: "KontrakKuliah", label: "Kontrak kuliah", komponen: 10, awalanId: "KK", folder: "Kontrak Kuliah", log: "kontrak" }
+};
+const jenis_ = q => JENIS_DOK[q && q.jenis] ? q.jenis : "rps";
 const MAKS_BERKAS_RPS = 8 * 1024 * 1024; // 8 MB
 const MIME_RPS = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"];
 
@@ -182,7 +192,7 @@ const MIME_RPS = ["application/pdf", "application/vnd.openxmlformats-officedocum
  * dan menyiapkan sheet Dosen, MataKuliah, RPS, dan Kurikulum (bila belum ada). Aman dijalankan ulang. */
 function izinkanDrive() {
   const f = folderRps_();
-  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM]].forEach(x => {
+  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["KontrakKuliah", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM]].forEach(x => {
     const sh = lembar_(x[0], x[1]);
     if (x[0] === "Dosen") sh.getRange("A:A").setNumberFormat("@"); // NIDN berawalan 0 tidak boleh hilang
   });
@@ -233,19 +243,20 @@ function folderRps_() {
 }
 function subfolder_(induk, nama) { const it = induk.getFoldersByName(nama); return it.hasNext() ? it.next() : induk.createFolder(nama); }
 const json_ = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
-function bacaRps_() {
-  const v = lembar_("RPS", KOLOM_RPS).getDataRange().getValues(), out = [];
+function bacaRps_(jenis) {
+  jenis = JENIS_DOK[jenis] ? jenis : "rps";
+  const v = lembar_(JENIS_DOK[jenis].sheet, KOLOM_RPS).getDataRange().getValues(), out = [];
   for (let i = 1; i < v.length; i++) {
     const r = v[i]; if (!r[0]) continue;
     out.push({ id: String(r[0]), semester: String(r[1]), prodiId: String(r[2]), kodeMk: String(r[3] || ""), namaMk: String(r[4] || ""), sks: String(r[5] || ""), semesterMk: String(r[6] || ""),
       nipDosen: idDosen_(r[7]), namaDosen: String(r[8] || ""), dosenTim: String(r[9] || ""), fileId: String(r[10] || ""), fileNama: String(r[11] || ""), fileMime: String(r[12] || ""),
       versi: Number(r[13]) || 0, diunggahAt: iso_(r[14]), status: String(r[15] || ""), cekDosen: json_(r[16], []), telaah: json_(r[17], null),
-      catatanKajur: json_(r[18], null), catatanPimpinan: json_(r[19], []), riwayat: json_(r[20], []), disetorAt: iso_(r[21]), baris: i + 1 });
+      catatanKajur: json_(r[18], null), catatanPimpinan: json_(r[19], []), riwayat: json_(r[20], []), disetorAt: iso_(r[21]), jenis: jenis, baris: i + 1 });
   }
   return out;
 }
 function tulisRps_(x) {
-  const sh = lembar_("RPS", KOLOM_RPS);
+  const sh = lembar_(JENIS_DOK[x.jenis || "rps"].sheet, KOLOM_RPS);
   const row = [x.id, x.semester, x.prodiId, x.kodeMk, x.namaMk, x.sks, x.semesterMk, x.nipDosen, x.namaDosen, x.dosenTim, x.fileId, x.fileNama, x.fileMime, x.versi, x.diunggahAt, x.status,
     JSON.stringify(x.cekDosen || []), x.telaah ? JSON.stringify(x.telaah) : "", x.catatanKajur ? JSON.stringify(x.catatanKajur) : "", JSON.stringify(x.catatanPimpinan || []), JSON.stringify((x.riwayat || []).slice(-30)), x.disetorAt || ""];
   if (x.baris) sh.getRange(x.baris, 1, 1, row.length).setValues([row]);
@@ -320,19 +331,19 @@ function getModul_(p) {
   }
   if (p.action === "rpsList") {
     if (!valid_(p.semester)) return { ok: false, error: "Semester tidak valid" };
-    const semua = bacaRps_().filter(x => x.semester === p.semester);
-    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", data: semua.filter(x => x.prodiId === p.prodiId).map(tanpaBaris_) };
+    const semua = bacaRps_(jenis_(p)).filter(x => x.semester === p.semester);
+    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", jenis: jenis_(p), data: semua.filter(x => x.prodiId === p.prodiId).map(tanpaBaris_) };
     if (p.mode === "dosen") {
       const d = dosenAuth_(p.nip, p.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
       const mk = bacaMk_(p.semester);
-      return { ok: true, peran: "dosen", data: semua.filter(x => anggotaTim_(x, d.nip, mk)).map(x => Object.assign(tanpaBaris_(x), { milikSendiri: x.nipDosen === d.nip })) };
+      return { ok: true, peran: "dosen", jenis: jenis_(p), data: semua.filter(x => anggotaTim_(x, d.nip, mk)).map(x => Object.assign(tanpaBaris_(x), { milikSendiri: x.nipDosen === d.nip })) };
     }
     const m = manajemen_(p); if (!m) return { ok: false, error: "Silakan masuk terlebih dahulu" };
-    return { ok: true, peran: m.role, data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan).map(tanpaBaris_) };
+    return { ok: true, peran: m.role, jenis: jenis_(p), data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan).map(tanpaBaris_) };
   }
   if (p.action === "rpsBerkas") {
-    const x = bacaRps_().find(r => r.id === String(p.id || ""));
-    if (!x || !x.fileId) return { ok: false, error: "Berkas RPS tidak ditemukan" };
+    const x = bacaRps_(jenis_(p)).find(r => r.id === String(p.id || ""));
+    if (!x || !x.fileId) return { ok: false, error: "Berkas " + JENIS_DOK[jenis_(p)].label + " tidak ditemukan" };
     if (!bolehLihatRps_(p, x)) return { ok: false, error: "Akses ditolak" };
     const b = DriveApp.getFileById(x.fileId).getBlob();
     return { ok: true, nama: x.fileNama, mime: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) };
@@ -406,70 +417,70 @@ function postModul_(b) {
     if (PRODI.map(x => x[0]).indexOf(b.prodiId) < 0) return { ok: false, error: "Program studi tidak dikenal" };
     const namaMk = String(b.namaMk || "").trim().slice(0, 200), kodeMk = String(b.kodeMk || "").trim().slice(0, 30);
     if (namaMk.length < 3) return { ok: false, error: "Nama mata kuliah wajib diisi" };
-    const semua = bacaRps_(), k = kunciMk_(kodeMk, namaMk);
+    const J = JENIS_DOK[jenis_(b)], semua = bacaRps_(jenis_(b)), k = kunciMk_(kodeMk, namaMk);
     let x = b.id ? semua.find(r => r.id === String(b.id)) : null;
     if (b.id && !x) return { ok: false, error: "Data RPS tidak ditemukan" };
-    if (x && !anggotaTim_(x, d.nip)) return { ok: false, error: "RPS ini diunggah oleh dosen lain yang bukan anggota tim pengajar Anda" };
+    if (x && !anggotaTim_(x, d.nip)) return { ok: false, error: J.label + " ini diunggah oleh dosen lain yang bukan anggota tim pengajar Anda" };
     const kembar = semua.find(r => r !== x && r.semester === b.semester && r.prodiId === b.prodiId && kunciMk_(r.kodeMk, r.namaMk) === k);
-    if (kembar) return { ok: false, error: "RPS mata kuliah ini untuk program studi tersebut sudah diunggah oleh " + kembar.namaDosen + ". Satu mata kuliah cukup satu RPS" + (anggotaTim_(kembar, d.nip) ? "; RPS itu sudah tampil di halaman RPS Saya Anda sebagai RPS tim pengajar." : " (diunggah dosen koordinator).") };
+    if (kembar) return { ok: false, error: J.label + " mata kuliah ini untuk program studi tersebut sudah diunggah oleh " + kembar.namaDosen + ". Satu mata kuliah cukup satu " + J.label.toLowerCase().replace("rps", "RPS") + (anggotaTim_(kembar, d.nip) ? "; dokumen itu sudah tampil di halaman Anda sebagai dokumen tim pengajar." : " (diunggah dosen koordinator).") };
     const now = new Date().toISOString();
-    if (!x) x = { id: "R" + Utilities.formatDate(new Date(), "Asia/Makassar", "yyMMddHHmmss") + Math.floor(Math.random() * 900 + 100), semester: b.semester, prodiId: b.prodiId, nipDosen: d.nip, versi: 0, riwayat: [], catatanPimpinan: [], fileId: "" };
+    if (!x) x = { id: J.awalanId + Utilities.formatDate(new Date(), "Asia/Makassar", "yyMMddHHmmss") + Math.floor(Math.random() * 900 + 100), jenis: jenis_(b), semester: b.semester, prodiId: b.prodiId, nipDosen: d.nip, versi: 0, riwayat: [], catatanPimpinan: [], fileId: "" };
     Object.assign(x, { kodeMk: kodeMk, namaMk: namaMk, sks: String(b.sks || "").slice(0, 10), semesterMk: String(b.semesterMk || "").slice(0, 10), namaDosen: x.namaDosen || d.nama, dosenTim: String(b.dosenTim || "").slice(0, 500),
-      cekDosen: (Array.isArray(b.cekDosen) ? b.cekDosen : []).slice(0, JUMLAH_KOMPONEN_RPS).map(v => !!v) });
+      cekDosen: (Array.isArray(b.cekDosen) ? b.cekDosen : []).slice(0, J.komponen).map(v => !!v) });
     const f = b.file;
     if (f && f.base64) {
       const mime = String(f.mime || "");
-      if (MIME_RPS.indexOf(mime) < 0) return { ok: false, error: "Berkas RPS harus PDF atau Word (DOCX/DOC)" };
+      if (MIME_RPS.indexOf(mime) < 0) return { ok: false, error: "Berkas " + J.label + " harus PDF atau Word (DOCX/DOC)" };
       const bytes = Utilities.base64Decode(String(f.base64));
       if (bytes.length > MAKS_BERKAS_RPS) return { ok: false, error: "Ukuran berkas melebihi 8 MB" };
       const ext = mime === "application/pdf" ? "pdf" : mime === "application/msword" ? "doc" : "docx";
       x.versi += 1;
-      const nama = [b.semester, b.prodiId, (kodeMk || namaMk).replace(/[^\w.-]+/g, "_").slice(0, 60), "v" + x.versi].join("_") + "." + ext;
-      const fol = subfolder_(subfolder_(folderRps_(), b.semester), b.prodiId);
+      const nama = (J.folder ? [J.awalanId] : []).concat([b.semester, b.prodiId, (kodeMk || namaMk).replace(/[^\w.-]+/g, "_").slice(0, 60), "v" + x.versi]).join("_") + "." + ext;
+      const fol = subfolder_(subfolder_(J.folder ? subfolder_(folderRps_(), J.folder) : folderRps_(), b.semester), b.prodiId);
       const file = fol.createFile(Utilities.newBlob(bytes, mime, nama));
       Object.assign(x, { fileId: file.getId(), fileNama: nama, fileMime: mime, diunggahAt: now });
       if (!x.disetorAt) x.disetorAt = now; // tanggal penyetoran pertama; tidak berubah saat revisi
       x.riwayat.push({ aksi: "unggah", versi: x.versi, oleh: d.nama, waktu: now });
-    } else if (!x.fileId) return { ok: false, error: "Pilih berkas RPS (PDF/DOCX) untuk diunggah" };
+    } else if (!x.fileId) return { ok: false, error: "Pilih berkas " + J.label + " (PDF/DOCX) untuk diunggah" };
     else x.riwayat.push({ aksi: "ubah data", versi: x.versi, oleh: d.nama, waktu: now });
     x.status = "diajukan";
     tulisRps_(x);
-    log_("rps-unggah", b.semester, b.prodiId, x.id + " v" + x.versi);
+    log_(J.log + "-unggah", b.semester, b.prodiId, x.id + " v" + x.versi);
     return { ok: true, data: tanpaBaris_(x) };
   }
   if (b.action === "rpsHapus") {
     const d = dosenAuth_(b.nip, b.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
-    const x = bacaRps_().find(r => r.id === String(b.id || ""));
-    if (!x || x.nipDosen !== d.nip) return { ok: false, error: "Data RPS tidak ditemukan" };
-    if (x.status === "disetujui") return { ok: false, error: "RPS yang sudah disetujui tidak dapat dihapus" };
-    lembar_("RPS", KOLOM_RPS).deleteRow(x.baris);
-    log_("rps-hapus", x.semester, x.prodiId, x.id + " (berkas tetap tersimpan di Drive)");
+    const J = JENIS_DOK[jenis_(b)], x = bacaRps_(jenis_(b)).find(r => r.id === String(b.id || ""));
+    if (!x || x.nipDosen !== d.nip) return { ok: false, error: "Data " + J.label + " tidak ditemukan" };
+    if (x.status === "disetujui") return { ok: false, error: J.label + " yang sudah disetujui tidak dapat dihapus" };
+    lembar_(J.sheet, KOLOM_RPS).deleteRow(x.baris);
+    log_(J.log + "-hapus", x.semester, x.prodiId, x.id + " (berkas tetap tersimpan di Drive)");
     return { ok: true };
   }
   if (b.action === "rpsTelaah") {
-    const x = bacaRps_().find(r => r.id === String(b.id || ""));
-    if (!x) return { ok: false, error: "Data RPS tidak ditemukan" };
+    const J = JENIS_DOK[jenis_(b)], x = bacaRps_(jenis_(b)).find(r => r.id === String(b.id || ""));
+    if (!x) return { ok: false, error: "Data " + J.label + " tidak ditemukan" };
     const admin = isAdmin_(b.key);
-    if (!admin && !(b.prodiId === x.prodiId && checkPin_(x.prodiId, b.pin, b.nip))) return { ok: false, error: "Telaah RPS hanya oleh Ketua Program Studi " + x.prodiId };
+    if (!admin && !(b.prodiId === x.prodiId && checkPin_(x.prodiId, b.pin, b.nip))) return { ok: false, error: "Telaah " + J.label + " hanya oleh Ketua Program Studi " + x.prodiId };
     if (["disetujui", "revisi"].indexOf(b.keputusan) < 0) return { ok: false, error: "Keputusan tidak valid" };
-    const cek = (Array.isArray(b.cek) ? b.cek : []).slice(0, JUMLAH_KOMPONEN_RPS).map(v => !!v);
-    if (cek.length !== JUMLAH_KOMPONEN_RPS) return { ok: false, error: "Lengkapi seluruh komponen telaah" };
+    const cek = (Array.isArray(b.cek) ? b.cek : []).slice(0, J.komponen).map(v => !!v);
+    if (cek.length !== J.komponen) return { ok: false, error: "Lengkapi seluruh komponen telaah" };
     const catatan = String(b.catatan || "").trim().slice(0, 5000);
-    /* kesesuaian dengan Template RPS OBE institusi */
-    if (["sesuai", "sebagian", "tidak"].indexOf(b.template) < 0) return { ok: false, error: "Pilih penilaian kesesuaian dengan Template RPS OBE" };
+    /* RPS: kesesuaian dengan Template RPS OBE institusi; kontrak kuliah: kesesuaian dengan RPS mata kuliahnya */
+    if (["sesuai", "sebagian", "tidak"].indexOf(b.template) < 0) return { ok: false, error: x.jenis === "kontrak" ? "Pilih penilaian kesesuaian kontrak kuliah dengan RPS" : "Pilih penilaian kesesuaian dengan Template RPS OBE" };
     if (b.keputusan === "revisi" && catatan.length < 5) return { ok: false, error: "Tuliskan catatan perbaikan untuk dosen" };
     const k = admin ? null : kaprodiAktif_(x.prodiId), now = new Date().toISOString();
     x.telaah = { template: b.template, cek: cek, skor: Math.round(cek.filter(Boolean).length / cek.length * 1000) / 10, keputusan: b.keputusan, catatan: catatan, oleh: k ? k.nama : "Admin", jabatan: admin ? "Admin" : "Ketua Program Studi", waktu: now, versi: x.versi };
     x.status = b.keputusan;
     x.riwayat.push({ aksi: b.keputusan === "disetujui" ? "disetujui" : "perlu revisi", versi: x.versi, oleh: x.telaah.oleh, waktu: now });
     tulisRps_(x);
-    log_("rps-telaah", x.semester, x.prodiId, x.id + " " + b.keputusan);
+    log_(J.log + "-telaah", x.semester, x.prodiId, x.id + " " + b.keputusan);
     return { ok: true, data: tanpaBaris_(x) };
   }
   if (b.action === "rpsCatatan") {
     const m = manajemen_(b); if (!m) return { ok: false, error: "Akses Ketua Jurusan atau pimpinan diperlukan" };
-    const x = bacaRps_().find(r => r.id === String(b.id || ""));
-    if (!x) return { ok: false, error: "Data RPS tidak ditemukan" };
+    const J = JENIS_DOK[jenis_(b)], x = bacaRps_(jenis_(b)).find(r => r.id === String(b.id || ""));
+    if (!x) return { ok: false, error: "Data " + J.label + " tidak ditemukan" };
     const now = new Date().toISOString(), teks = String(b.catatan || "").trim().slice(0, 5000);
     if (m.role === "kajur") {
       if (jurusanProdi_(x.prodiId) !== m.jurusan) return { ok: false, error: "Program studi di luar jurusan Anda" };
@@ -479,7 +490,7 @@ function postModul_(b) {
       if (teks) x.catatanPimpinan.push({ jabatanKey: m.jabatanKey, jabatan: m.jabatan, oleh: m.nama || "", catatan: teks, waktu: now });
     }
     tulisRps_(x);
-    log_("rps-catatan", x.semester, x.prodiId, x.id + " " + m.jabatan);
+    log_(J.log + "-catatan", x.semester, x.prodiId, x.id + " " + m.jabatan);
     return { ok: true, data: tanpaBaris_(x) };
   }
   if (b.action === "kurikulumSimpan") {

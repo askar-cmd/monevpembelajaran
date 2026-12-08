@@ -39,6 +39,35 @@
     { k: "Pengesahan", l: "RPS disahkan dan mencantumkan tanggal penyusunan/peninjauan terakhir" }
   ];
   const WAJIB = 9; // butir 1–9 = komponen minimal
+  /* Komponen telaah kontrak kuliah. Tidak ada satu regulasi nasional yang merinci isi kontrak kuliah; butir ini disusun
+   * dari prinsip penilaian yang transparan dan akuntabel serta pembelajaran berpusat pada mahasiswa (SN Dikti,
+   * Permendikbudristek No. 53 Tahun 2023) dan praktik umum kontrak perkuliahan di perguruan tinggi. Wajib diselaraskan
+   * dengan templat kontrak kuliah institusi bila sudah ditetapkan. JANGAN mengubah urutan setelah ada telaah;
+   * jumlah butir harus sama dengan JENIS_DOK.kontrak.komponen di Code.gs. */
+  const KOMPONEN_KONTRAK = [
+    { k: "Identitas", l: "Identitas mata kuliah (nama, kode, sks, semester) dan dosen pengampu beserta kontaknya" },
+    { k: "Deskripsi", l: "Deskripsi singkat dan manfaat mata kuliah" },
+    { k: "Capaian", l: "CPL yang dibebankan dan CPMK, selaras dengan RPS" },
+    { k: "Jadwal", l: "Materi dan jadwal tiap pertemuan, termasuk ujian tengah dan akhir semester" },
+    { k: "Metode", l: "Bentuk dan metode pembelajaran serta tugas mahasiswa" },
+    { k: "Penilaian", l: "Komponen, kriteria, dan bobot penilaian yang transparan" },
+    { k: "Tata tertib", l: "Ketentuan kehadiran, tata tertib, dan etika perkuliahan (termasuk integritas akademik)" },
+    { k: "Hak dan kewajiban", l: "Hak dan kewajiban dosen dan mahasiswa serta konsekuensi pelanggaran" },
+    { k: "Referensi", l: "Referensi dan sumber belajar" },
+    { k: "Kesepakatan", l: "Kesepakatan ditandatangani dosen dan perwakilan mahasiswa, dengan tanggal penyepakatan" }
+  ];
+  /* Dokumen yang ditangani modul ini; alur sama, istilah dan komponen telaah berbeda */
+  const DOK = {
+    rps: { id: "rps", nama: "RPS", Nama: "RPS", Judul: "RPS", panjang: "Rencana Pembelajaran Semester", komponen: KOMPONEN, wajib: WAJIB,
+      tplKolom: "Template OBE", tplKpi: "Sesuai Template OBE", tplNama: "Template RPS OBE",
+      tplLabel: "<b>Kesesuaian dengan Template RPS OBE</b> institusi (format, urutan bagian, dan isian wajib templat)",
+      hintKomponen: "Butir 1–9: komponen minimal RPS; butir 10–13: mutu RPS berbasis luaran (OBE).", berkasXlsx: "MonevRPS" },
+    kontrak: { id: "kontrak", nama: "kontrak kuliah", Nama: "Kontrak kuliah", Judul: "Kontrak Kuliah", panjang: "Kontrak Kuliah", komponen: KOMPONEN_KONTRAK, wajib: KOMPONEN_KONTRAK.length,
+      tplKolom: "Sesuai RPS", tplKpi: "Selaras dengan RPS", tplNama: "RPS mata kuliahnya",
+      tplLabel: "<b>Keselarasan dengan RPS</b> mata kuliah yang sama (CPMK, materi, metode, dan bobot penilaian)",
+      hintKomponen: "Seluruh butir adalah komponen minimal kontrak kuliah.", berkasXlsx: "MonevKontrakKuliah" }
+  };
+  const D = () => DOK[st.jenis] || DOK.rps;
   /* Penilaian kesesuaian RPS dengan Template RPS OBE institusi (tautan templat dan batas penyetoran: config.js → rps) */
   const TPL = { sesuai: ["Sesuai", "b-ok"], sebagian: ["Sebagian sesuai", "b-warn"], tidak: ["Tidak sesuai", "b-bad"] };
   const tplBadge = x => x && x.telaah && TPL[x.telaah.template] ? `<span class="badge ${TPL[x.telaah.template][1]}">${TPL[x.telaah.template][0]}</span>` : '<span class="muted">–</span>';
@@ -78,7 +107,7 @@
     const ses = Session.get();
     toast("Menyiapkan berkas…", 2000);
     try {
-      const q = Object.assign({}, params, Api.auth(ses));
+      const q = Object.assign({ jenis: st.jenis }, params, Api.auth(ses));
       if (ses.role === "prodi") q.prodiId = ses.prodiId;
       if (ses.role === "dosen") q.mode = "dosen";
       const j = await Api.get(q);
@@ -92,14 +121,17 @@
   M.Berkas = { baca: bacaBerkas, buka: bukaBerkas };
 
   /* ---------- data ---------- */
-  const st = { sem: C.semesterAktif, tab: 0, prodi: "" };
+  const st = { sem: C.semesterAktif, tab: 0, prodi: "", jenis: "rps" };
   async function ambil(action, extra) {
-    const ses = Session.get(), q = Object.assign({ action, semester: st.sem }, extra || {}, Api.auth(ses));
+    const ses = Session.get(), q = Object.assign({ action, semester: st.sem, jenis: st.jenis }, extra || {}, Api.auth(ses));
     if (ses.role === "prodi") q.prodiId = ses.prodiId;
     if (ses.role === "dosen") q.mode = "dosen";
-    return (await Api.get(q)).data || [];
+    const j = await Api.get(q);
+    /* server versi lama mengabaikan parameter jenis dan mengirim data RPS: jangan tampilkan sebagai kontrak kuliah */
+    if (action === "rpsList" && st.jenis !== "rps" && j.jenis !== st.jenis) throw new Error("Aksi 'rpsList' jenis " + st.jenis + " tidak dikenal server.");
+    return j.data || [];
   }
-  const kirim = body => Api.post(Object.assign(body, Api.auth()));
+  const kirim = body => Api.post(Object.assign(body, { jenis: st.jenis }, Api.auth()));
   function modal(html, lebar) {
     const bg = document.createElement("div"); bg.className = "modal-bg";
     bg.innerHTML = `<div class="modal" role="dialog" style="max-width:${lebar || 760}px;max-height:calc(100vh - 32px);overflow:auto">${html}</div>`;
@@ -121,7 +153,7 @@
   const LABEL_RIWAYAT = { unggah: "Diunggah", "ubah data": "Data diubah", disetujui: "Disetujui Ketua Program Studi", "perlu revisi": "Dikembalikan untuk revisi" };
   function lihatRiwayat(x) {
     const r = (x.riwayat || []).slice().reverse();
-    const bg = modal(`<h2>Riwayat RPS</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(namaProdi(x.prodiId))} · ${esc(x.namaDosen)}</p>
+    const bg = modal(`<h2>Riwayat ${D().nama}</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(namaProdi(x.prodiId))} · ${esc(x.namaDosen)}</p>
       ${r.length ? `<div class="tbl-wrap"><table><thead><tr><th>Waktu</th><th>Kegiatan</th><th class="num">Versi</th><th>Oleh</th></tr></thead><tbody>${r.map(h => `<tr><td>${esc(tgl(h.waktu))}</td><td>${esc(LABEL_RIWAYAT[h.aksi] || h.aksi)}</td><td class="num">${esc(h.versi || "")}</td><td>${esc(h.oleh || "")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">Belum ada riwayat.</p>'}
       ${catatanBlok(x) ? `<h3 style="margin-top:12px">Masukan terakhir</h3>${catatanBlok(x)}` : ""}
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="hX">Tutup</button></div>`, 640);
@@ -129,12 +161,14 @@
   }
 
   /* ================================================================ */
-  async function view() {
+  async function view(jenis) {
+    if (DOK[jenis]) st.jenis = jenis; else if (jenis !== undefined) st.jenis = "rps";
     const main = $("#main"), ses = Session.get();
-    const judul = ses && ses.role === "dosen" ? "RPS Saya" : "Monitoring dan Evaluasi RPS";
-    main.innerHTML = `<div class="pagehead"><div><h1>${judul}</h1><p>Rencana Pembelajaran Semester diunggah dosen, ditelaah Ketua Program Studi, dan dipantau Ketua Jurusan serta Pusat Pengembangan Pendidikan.</p></div></div><div id="rBody"><div class="card">Memuat…</div></div>`;
+    const judul = ses && ses.role === "dosen" ? `${D().Judul} Saya` : `Monitoring dan Evaluasi ${D().Judul}`;
+    const pilihJenis = `<div class="seg no-print" id="rJenis" role="tablist" aria-label="Jenis dokumen" style="margin-top:8px">${Object.values(DOK).map(d => `<a role="tab" href="#/rps${d.id === "rps" ? "" : "/" + d.id}" class="${d.id === st.jenis ? "on" : ""}" aria-selected="${d.id === st.jenis}">${d.Judul}</a>`).join("")}</div>`;
+    main.innerHTML = `<div class="pagehead"><div><h1>${judul}</h1><p>${D().panjang} diunggah dosen, ditelaah Ketua Program Studi, dan dipantau Ketua Jurusan serta Pusat Pengembangan Pendidikan.</p>${pilihJenis}</div></div><div id="rBody"><div class="card">Memuat…</div></div>`;
     const body = $("#rBody");
-    if (!Api.enabled()) { body.innerHTML = `<div class="card empty">Monev RPS memerlukan server. Aplikasi sedang berjalan dalam mode lokal.</div>`; return; }
+    if (!Api.enabled()) { body.innerHTML = `<div class="card empty">Monev ${D().nama} memerlukan server. Aplikasi sedang berjalan dalam mode lokal.</div>`; return; }
     if (!ses) { body.innerHTML = `<div class="card empty">Silakan <a href="#" id="rMasuk">masuk</a>. Dosen masuk dengan <b>NIDN</b> dan PIN (PIN awal 1234); pejabat dengan NIP dan PIN.</div>`; $("#rMasuk").onclick = e => { e.preventDefault(); M.loginModal(null, view); }; return; }
     try {
       if (ses.role === "dosen") return await viewDosen(body);
@@ -149,7 +183,7 @@
   }
   /* "Aksi ... tidak dikenal server" (Code.gs versi lama) atau "Semester tidak valid" (server sebelum perbaikan pesan) */
   const serverLama = e => /tidak dikenal server|^Aksi tidak dikenal|Semester tidak valid/i.test(e.message);
-  const gagalHtml = e => `<div class="card empty">${serverLama(e) ? "<b>Fitur Monev RPS belum aktif di server.</b><br>Tempel ulang <code>apps-script/Code.gs</code> ke Apps Script, jalankan <code>izinkanDrive</code> sekali, lalu Terapkan → Kelola deployment → Versi baru." : "<b>Gagal memuat data.</b><br>" + esc(e.message)}</div>`;
+  const gagalHtml = e => `<div class="card empty">${serverLama(e) ? `<b>Fitur Monev ${D().Judul} belum aktif di server.</b><br>Tempel ulang <code>apps-script/Code.gs</code> ke Apps Script, jalankan <code>izinkanDrive</code> sekali, lalu Terapkan → Kelola deployment → Versi baru.` : "<b>Gagal memuat data.</b><br>" + esc(e.message)}</div>`;
   const isiTab = (el, fn) => fn(el).catch(e => { el.innerHTML = gagalHtml(e); });
   function bindSem(rerender) { const s = $("#rSem"); if (s) s.onchange = () => { st.sem = s.value; rerender(); }; }
   const tabsHtml = (labels) => `<div class="tabs no-print" id="rTabs">${labels.map((t, i) => `<button data-t="${i}" class="${i === st.tab ? "on" : ""}">${t}</button>`).join("")}</div>`;
@@ -162,22 +196,22 @@
     const terunggah = k => rps.find(x => x.prodiId === k.prodiId && kunciMk(x.kodeMk, x.namaMk) === kunciMk(k.kodeMk, k.namaMk));
     const belum = mk.filter(k => !terunggah(k)), perbaiki = rps.filter(masukanBaru);
     const sem = Data.semester(st.sem) || {};
-    body.innerHTML = `<div class="filters">${semPilih()}<div class="row" style="align-self:end"><button class="btn" id="rBaru">+ Unggah RPS</button></div></div>
+    body.innerHTML = `<div class="filters">${semPilih()}<div class="row" style="align-self:end"><button class="btn" id="rBaru">+ Unggah ${D().nama}</button></div></div>
       <div class="kpis">
         <div class="kpi"><div class="lbl">Mata kuliah Anda (SIAKAD)</div><div class="val">${mk.length}</div><div class="sub">${mk.length ? "sebagai pengampu" : "daftar belum diimpor Pusbangdik"}</div></div>
-        <div class="kpi"><div class="lbl">RPS diunggah</div><div class="val">${rps.length}</div><div class="sub">${esc(sem.label || st.sem)}</div></div>
+        <div class="kpi"><div class="lbl">${D().Nama} diunggah</div><div class="val">${rps.length}</div><div class="sub">${esc(sem.label || st.sem)}</div></div>
         <div class="kpi ${rps.filter(x => x.status === "disetujui").length === rps.length && rps.length ? "good" : ""}"><div class="lbl">Disetujui</div><div class="val">${rps.filter(x => x.status === "disetujui").length}</div><div class="sub">oleh Ketua Program Studi</div></div>
         <div class="kpi ${rps.some(x => x.status === "revisi") ? "bad" : ""}"><div class="lbl">Perlu revisi</div><div class="val">${rps.filter(x => x.status === "revisi").length}</div><div class="sub">lihat catatan penelaah</div></div>
       </div>
-      ${perbaiki.length ? `<div class="card" style="border-left:4px solid var(--red)"><h3>RPS yang perlu diperbaiki (${perbaiki.length})</h3><p class="hint">Ada masukan dari Ketua Program Studi, Ketua Jurusan, atau pimpinan setelah unggahan terakhir Anda. Perbaiki RPS sesuai masukan, lalu klik <b>Unggah perbaikan</b>. Perbaikan menjadi versi baru dan otomatis diajukan kembali untuk ditelaah Ketua Program Studi.</p>
+      ${perbaiki.length ? `<div class="card" style="border-left:4px solid var(--red)"><h3>${D().Nama} yang perlu diperbaiki (${perbaiki.length})</h3><p class="hint">Ada masukan dari Ketua Program Studi, Ketua Jurusan, atau pimpinan setelah unggahan terakhir Anda. Perbaiki ${D().nama} sesuai masukan, lalu klik <b>Unggah perbaikan</b>. Perbaikan menjadi versi baru dan otomatis diajukan kembali untuk ditelaah Ketua Program Studi.</p>
         ${perbaiki.map(x => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>${esc(x.namaMk)}</b> <small class="muted">${esc(kodeProdi(x.prodiId))} · versi ${esc(x.versi)}</small> ${badge(x.status)}</span><button class="btn sm" data-ubah="${x.id}">Unggah perbaikan</button></div>${catatanBlok(x)}</div>`).join("")}</div>` : ""}
-      ${belum.length ? `<div class="card"><h3>Mata kuliah yang belum ada RPS-nya (${belum.length})</h3><p class="hint">Dari jadwal SIAKAD. Satu mata kuliah cukup satu RPS untuk setiap program studi. Bila diajar tim, cukup satu anggota tim (sebaiknya koordinator) yang mengunggah; RPS itu otomatis tampil bagi seluruh anggota tim, yang semuanya dapat melihat masukan penelaah dan mengunggah perbaikan.</p>
+      ${belum.length ? `<div class="card"><h3>Mata kuliah yang belum memiliki ${D().nama} (${belum.length})</h3><p class="hint">Dari jadwal SIAKAD. Satu mata kuliah cukup satu ${D().nama} untuk setiap program studi. Bila diajar tim, cukup satu anggota tim (sebaiknya koordinator) yang mengunggah; ${D().nama} itu otomatis tampil bagi seluruh anggota tim, yang semuanya dapat melihat masukan penelaah dan mengunggah perbaikan.</p>
         <div class="tbl-wrap"><table><thead><tr><th>Program studi</th><th>Kode</th><th>Mata kuliah</th><th>sks</th><th>Dosen pengampu</th><th></th></tr></thead><tbody>
-        ${belum.map((k, i) => `<tr><td>${esc(kodeProdi(k.prodiId))}</td><td>${esc(k.kodeMk)}</td><td>${esc(k.namaMk)}</td><td>${esc(k.sks)}</td><td>${esc(k.namaDosen)}</td><td><button class="btn sm" data-mk="${i}">Unggah RPS</button></td></tr>`).join("")}</tbody></table></div></div>` : ""}
-      <div class="card"><h3>RPS yang telah diunggah</h3>${rps.length ? `<div class="tbl-wrap"><table><thead><tr><th>Mata kuliah</th><th>Program studi</th><th>Tanggal penyetoran</th><th>Status</th><th>Template OBE</th><th class="num">Skor telaah</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead><tbody>
+        ${belum.map((k, i) => `<tr><td>${esc(kodeProdi(k.prodiId))}</td><td>${esc(k.kodeMk)}</td><td>${esc(k.namaMk)}</td><td>${esc(k.sks)}</td><td>${esc(k.namaDosen)}</td><td><button class="btn sm" data-mk="${i}">Unggah ${D().nama}</button></td></tr>`).join("")}</tbody></table></div></div>` : ""}
+      <div class="card"><h3>${D().Nama} yang telah diunggah</h3>${rps.length ? `<div class="tbl-wrap"><table><thead><tr><th>Mata kuliah</th><th>Program studi</th><th>Tanggal penyetoran</th><th>Status</th><th>${D().tplKolom}</th><th class="num">Skor telaah</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead><tbody>
         ${rps.map(x => `<tr><td><b>${esc(x.namaMk)}</b><br><small class="muted">${esc(x.kodeMk)} · ${esc(x.sks)} sks · semester ${esc(x.semesterMk || "-")}</small>${x.milikSendiri === false ? `<br><span class="badge b-kmk">Tim pengajar</span> <small class="muted">diunggah oleh ${esc(x.namaDosen)}</small>` : ""}</td><td>${esc(namaProdi(x.prodiId))}</td><td>${setorHtml(x)}</td><td>${badge(x.status)}</td><td>${tplBadge(x)}</td><td class="num">${skor(x) === null ? "–" : fmt(skor(x), 1) + "%"}</td><td>${catatanBlok(x) || '<span class="muted">–</span>'}</td>
           <td class="no-print"><div class="row nowrap"><button class="btn sm ghost" data-lihat="${x.id}">Lihat</button><button class="btn sm" data-ubah="${x.id}">${masukanBaru(x) ? "Unggah perbaikan" : "Perbarui"}</button><button class="btn sm ghost" data-riwayat="${x.id}">Riwayat</button>${x.status !== "disetujui" && x.milikSendiri !== false ? `<button class="btn sm danger" data-hapus="${x.id}">Hapus</button>` : ""}</div></td></tr>`).join("")}
-        </tbody></table></div>` : `<p class="muted">Belum ada RPS yang diunggah untuk semester ini.</p>`}</div>`;
+        </tbody></table></div>` : `<p class="muted">Belum ada ${D().nama} yang diunggah untuk semester ini.</p>`}</div>`;
     bindSem(view);
     const ulang = () => view();
     $("#rBaru").onclick = () => formUnggah(null, null, ulang);
@@ -186,8 +220,8 @@
     body.querySelectorAll("[data-lihat]").forEach(b => b.onclick = () => bukaBerkas({ action: "rpsBerkas", id: b.dataset.lihat }));
     body.querySelectorAll("[data-riwayat]").forEach(b => b.onclick = () => lihatRiwayat(rps.find(x => x.id === b.dataset.riwayat)));
     body.querySelectorAll("[data-hapus]").forEach(b => b.onclick = async () => {
-      if (!confirm("Hapus data RPS ini? Berkas lama tetap tersimpan sebagai arsip di server.")) return;
-      try { await kirim({ action: "rpsHapus", id: b.dataset.hapus }); toast("Data RPS dihapus."); ulang(); } catch (e) { toast(e.message, 5000); }
+      if (!confirm(`Hapus data ${D().nama} ini? Berkas lama tetap tersimpan sebagai arsip di server.`)) return;
+      try { await kirim({ action: "rpsHapus", id: b.dataset.hapus }); toast(`Data ${D().nama} dihapus.`); ulang(); } catch (e) { toast(e.message, 5000); }
     });
   }
 
@@ -197,9 +231,9 @@
     const prodiSel = awal.prodiId || homeProdi;
     const cek = x ? (x.cekDosen || []) : [];
     const perbaikan = masukanBaru(x);
-    const bg = modal(`<h2>${perbaikan ? "Unggah perbaikan RPS" : x ? "Perbarui RPS" : "Unggah RPS"}</h2>
-      ${x && catatanBlok(x) ? `<div class="notice warn"><b>Masukan untuk RPS ini</b>${catatanBlok(x)}</div>` : ""}
-      ${x ? `<p class="hint">Versi saat ini: v${esc(x.versi)}. Berkas baru disimpan sebagai v${(+x.versi || 0) + 1}; versi lama tetap diarsipkan. Setelah disimpan, RPS kembali berstatus <b>Menunggu telaah</b> Ketua Program Studi.</p>` : ""}
+    const bg = modal(`<h2>${perbaikan ? `Unggah perbaikan ${D().nama}` : x ? `Perbarui ${D().nama}` : `Unggah ${D().nama}`}</h2>
+      ${x && catatanBlok(x) ? `<div class="notice warn"><b>Masukan untuk ${D().nama} ini</b>${catatanBlok(x)}</div>` : ""}
+      ${x ? `<p class="hint">Versi saat ini: v${esc(x.versi)}. Berkas baru disimpan sebagai v${(+x.versi || 0) + 1}; versi lama tetap diarsipkan. Setelah disimpan, ${D().nama} kembali berstatus <b>Menunggu telaah</b> Ketua Program Studi.</p>` : ""}
       <div class="fgrid">
         <label class="field"><span>Program studi</span><select id="uProdi" ${x ? "disabled" : ""}>${C.jurusan.map(j => `<optgroup label="Jurusan ${esc(j)}">${C.prodi.filter(p => p.jurusan === j).map(p => `<option value="${p.id}" ${p.id === prodiSel ? "selected" : ""}>${esc(p.nama)}</option>`).join("")}</optgroup>`).join("")}</select></label>
         <label class="field"><span>Kode mata kuliah</span><input id="uKode" value="${esc(awal.kodeMk || "")}" maxlength="30"></label>
@@ -207,10 +241,10 @@
         <label class="field"><span>sks</span><input id="uSks" value="${esc(awal.sks || "")}" maxlength="10" placeholder="mis. 3 (2T+1P)"></label>
         <label class="field"><span>Semester mata kuliah</span><input id="uSmt" value="${esc(awal.semesterMk || "")}" maxlength="10" placeholder="mis. III"></label>
         <label class="field" style="grid-column:1/-1"><span>Tim dosen pengampu (opsional)</span><input id="uTim" value="${esc((x && x.dosenTim) || (mk && mk.namaDosen) || "")}" maxlength="500" placeholder="Pisahkan dengan ;"></label>
-        <label class="field" style="grid-column:1/-1"><span>${perbaikan ? "Berkas RPS hasil perbaikan" : "Berkas RPS"} (PDF disarankan; DOCX/DOC; maks. 8 MB)${x && x.status !== "revisi" ? " — kosongkan bila hanya mengubah data" : ""}</span><input type="file" id="uFile" accept=".pdf,.docx,.doc,application/pdf"></label>
+        <label class="field" style="grid-column:1/-1"><span>${perbaikan ? `Berkas ${D().nama} hasil perbaikan` : `Berkas ${D().nama}`} (PDF disarankan; DOCX/DOC; maks. 8 MB)${x && x.status !== "revisi" ? " — kosongkan bila hanya mengubah data" : ""}</span><input type="file" id="uFile" accept=".pdf,.docx,.doc,application/pdf"></label>
       </div>
-      <details style="margin-top:10px" ${x ? "" : "open"}><summary><b>Periksa mandiri komponen RPS</b> <span class="hint">(opsional, membantu sebelum ditelaah)</span></summary>
-        <div style="display:grid;gap:4px;margin-top:8px">${KOMPONEN.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${cek[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < WAJIB ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div></details>
+      <details style="margin-top:10px" ${x ? "" : "open"}><summary><b>Periksa mandiri komponen ${D().nama}</b> <span class="hint">(opsional, membantu sebelum ditelaah)</span></summary>
+        <div style="display:grid;gap:4px;margin-top:8px">${D().komponen.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${cek[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < D().wajib ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div></details>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" id="uX">Batal</button><button class="btn" id="uGo">${perbaikan ? "Unggah perbaikan dan ajukan telaah ulang" : x ? "Simpan dan ajukan telaah" : "Unggah dan ajukan telaah"}</button></div>`);
     $("#uX", bg).onclick = () => bg.remove();
     const salahIsi = (sel, m) => { const el = $(sel, bg); if (el) { el.setAttribute("aria-invalid", "true"); el.focus(); el.addEventListener("input", () => el.removeAttribute("aria-invalid"), { once: true }); el.addEventListener("change", () => el.removeAttribute("aria-invalid"), { once: true }); } toast(m, 5000); };
@@ -218,15 +252,15 @@
       const go = $("#uGo", bg);
       if (go.disabled) return;
       if ($("#uNama", bg).value.trim().length < 3) return salahIsi("#uNama", "Nama mata kuliah wajib diisi (minimal 3 huruf).");
-      if (!x && !$("#uFile", bg).files[0]) return salahIsi("#uFile", "Pilih berkas RPS terlebih dahulu.");
-      if (x && x.status === "revisi" && !$("#uFile", bg).files[0]) return salahIsi("#uFile", "Pilih berkas RPS hasil perbaikan. RPS yang dikembalikan untuk revisi harus diunggah ulang.");
+      if (!x && !$("#uFile", bg).files[0]) return salahIsi("#uFile", `Pilih berkas ${D().nama} terlebih dahulu.`);
+      if (x && x.status === "revisi" && !$("#uFile", bg).files[0]) return salahIsi("#uFile", `Pilih berkas ${D().nama} hasil perbaikan. ${D().Nama} yang dikembalikan untuk revisi harus diunggah ulang.`);
       go.disabled = true;
       try {
         const file = await bacaBerkas($("#uFile", bg).files[0]);
         const data = { action: "rpsUnggah", semester: st.sem, id: x ? x.id : "", prodiId: x ? x.prodiId : $("#uProdi", bg).value, kodeMk: $("#uKode", bg).value.trim(), namaMk: $("#uNama", bg).value.trim(),
-          sks: $("#uSks", bg).value.trim(), semesterMk: $("#uSmt", bg).value.trim(), dosenTim: $("#uTim", bg).value.trim(), cekDosen: KOMPONEN.map((k, i) => $(`[data-c="${i}"]`, bg).checked), file };
+          sks: $("#uSks", bg).value.trim(), semesterMk: $("#uSmt", bg).value.trim(), dosenTim: $("#uTim", bg).value.trim(), cekDosen: D().komponen.map((k, i) => $(`[data-c="${i}"]`, bg).checked), file };
         go.textContent = file ? "Mengunggah…" : "Menyimpan…";
-        await kirim(data); bg.remove(); toast("RPS tersimpan dan diajukan untuk ditelaah Ketua Program Studi.", 4500); selesai();
+        await kirim(data); bg.remove(); toast(`${D().Nama} tersimpan dan diajukan untuk ditelaah Ketua Program Studi.`, 4500); selesai();
       } catch (e) { go.disabled = false; go.textContent = "Coba lagi"; toast(e.message, 6000); }
     };
   }
@@ -246,7 +280,7 @@
   }
   async function viewKaprodi(body) {
     const ses = Session.get();
-    const tabs = ["Telaah RPS", "Daftar dosen"];
+    const tabs = [`Telaah ${D().nama}`, "Daftar dosen"];
     if (st.tab >= tabs.length) st.tab = 0;
     if (st.tab === 1) { body.innerHTML = tabsHtml(tabs) + `<div id="rIsi"></div>`; bindTabs(view); return isiTab($("#rIsi"), viewDosenList); }
     const [rps, mk] = await Promise.all([ambil("rpsList"), ambil("mkList").catch(() => [])]);
@@ -255,23 +289,23 @@
     const rows = cakupan(mk, rps).sort((a, b) => urut[(a.rps && a.rps.status) || ""] - urut[(b.rps && b.rps.status) || ""]), s = ringkas(rows);
     body.innerHTML = tabsHtml(tabs) + `<div class="filters">${semPilih()}</div>
       ${kpiRingkas(s)}
-      <div class="card"><h3>RPS ${esc(namaProdi(ses.prodiId))}</h3><p class="hint">Verifikasi setiap RPS terhadap 13 komponen dan Template RPS OBE, lalu validasi dengan <b>Setujui</b> atau <b>Perlu revisi</b>. "Perlu revisi" mengembalikan RPS kepada dosen beserta catatan Anda; perbaikan dosen masuk kembali sebagai versi baru berstatus Menunggu telaah.</p>
+      <div class="card"><h3>${D().Nama} ${esc(namaProdi(ses.prodiId))}</h3><p class="hint">Verifikasi setiap ${D().nama} terhadap ${D().komponen.length} komponen dan ${D().tplNama}, lalu validasi dengan <b>Setujui</b> atau <b>Perlu revisi</b>. "Perlu revisi" mengembalikan ${D().nama} kepada dosen beserta catatan Anda; perbaikan dosen masuk kembali sebagai versi baru berstatus Menunggu telaah.</p>
         ${tabelRps(rows, true)}</div>`;
     bindTabs(view); bindSem(view); bindAksi(body, rows, view);
   }
   const kpiRingkas = s => `<div class="kpis">
       <div class="kpi"><div class="lbl">Mata kuliah berjalan</div><div class="val">${s.mk || "–"}</div><div class="sub">${s.mk ? "dari jadwal SIAKAD" : "daftar belum diimpor"}</div></div>
-      <div class="kpi"><div class="lbl">RPS diunggah</div><div class="val">${s.unggah}</div><div class="sub">${s.mk ? fmt(s.unggah / s.mk * 100, 1) + "% dari mata kuliah" : ""}</div></div>
+      <div class="kpi"><div class="lbl">${D().Nama} diunggah</div><div class="val">${s.unggah}</div><div class="sub">${s.mk ? fmt(s.unggah / s.mk * 100, 1) + "% dari mata kuliah" : ""}</div></div>
       <div class="kpi ${s.mk && s.setuju >= s.mk ? "good" : ""}"><div class="lbl">Disetujui</div><div class="val">${s.setuju}</div><div class="sub">${s.mk ? fmt(s.setuju / s.mk * 100, 1) + "% dari mata kuliah" : ""}</div></div>
       <div class="kpi ${s.tunggu ? "warn" : ""}"><div class="lbl">Menunggu telaah</div><div class="val">${s.tunggu}</div><div class="sub">perlu ditelaah Ketua Program Studi</div></div>
       <div class="kpi ${s.revisi ? "bad" : ""}"><div class="lbl">Perlu revisi</div><div class="val">${s.revisi}</div><div class="sub">menunggu perbaikan dosen</div></div>
-      <div class="kpi ${s.belum ? "bad" : ""}"><div class="lbl">Belum diunggah</div><div class="val">${s.mk ? s.belum : "–"}</div><div class="sub">mata kuliah tanpa RPS</div></div>
-      <div class="kpi ${s.tplNilai && s.tpl < s.tplNilai ? "warn" : s.tplNilai ? "good" : ""}"><div class="lbl">Sesuai Template OBE</div><div class="val">${s.tplNilai ? fmt(s.tpl / s.tplNilai * 100, 1) + "%" : "–"}</div><div class="sub">${s.tpl} dari ${s.tplNilai} RPS yang dinilai</div></div>
+      <div class="kpi ${s.belum ? "bad" : ""}"><div class="lbl">Belum diunggah</div><div class="val">${s.mk ? s.belum : "–"}</div><div class="sub">mata kuliah tanpa ${D().nama}</div></div>
+      <div class="kpi ${s.tplNilai && s.tpl < s.tplNilai ? "warn" : s.tplNilai ? "good" : ""}"><div class="lbl">${D().tplKpi}</div><div class="val">${s.tplNilai ? fmt(s.tpl / s.tplNilai * 100, 1) + "%" : "–"}</div><div class="sub">${s.tpl} dari ${s.tplNilai} ${D().nama} yang dinilai</div></div>
       ${batasSetor() ? `<div class="kpi ${s.telat ? "bad" : "good"}"><div class="lbl">Disetor terlambat</div><div class="val">${s.telat}</div><div class="sub">batas ${esc(tgl(batasSetor()))}</div></div>` : ""}
-      <div class="kpi"><div class="lbl">Rata-rata skor telaah</div><div class="val">${s.skor === null ? "–" : fmt(s.skor, 1) + "%"}</div><div class="sub">13 komponen</div></div></div>`;
+      <div class="kpi"><div class="lbl">Rata-rata skor telaah</div><div class="val">${s.skor === null ? "–" : fmt(s.skor, 1) + "%"}</div><div class="sub">${D().komponen.length} komponen</div></div></div>`;
   function tabelRps(rows, telaah, catat) {
-    if (!rows.length) return `<p class="muted">Belum ada mata kuliah maupun RPS untuk semester ini.</p>`;
-    return `<div class="tbl-wrap"><table><thead><tr><th>Mata kuliah</th><th>Dosen</th><th>Tanggal penyetoran</th><th>Status</th><th>Template OBE</th><th class="num">Skor</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead><tbody>
+    if (!rows.length) return `<p class="muted">Belum ada mata kuliah maupun ${D().nama} untuk semester ini.</p>`;
+    return `<div class="tbl-wrap"><table><thead><tr><th>Mata kuliah</th><th>Dosen</th><th>Tanggal penyetoran</th><th>Status</th><th>${D().tplKolom}</th><th class="num">Skor</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead><tbody>
       ${rows.map((r, i) => { const x = r.rps, k = r.mk || x; return `<tr><td><b>${esc(k.namaMk)}</b><br><small class="muted">${esc(kodeProdi(k.prodiId))} · ${esc(k.kodeMk)} · ${esc(k.sks)} sks${k.semesterMk ? " · smt " + esc(k.semesterMk) : ""}${r.mk ? "" : " · di luar daftar SIAKAD"}</small></td>
         <td>${esc(x ? x.namaDosen : (r.mk.namaDosen || "-"))}${x && x.dosenTim ? `<br><small class="muted">${esc(x.dosenTim)}</small>` : ""}</td><td>${setorHtml(x)}</td><td>${badge(x && x.status)}${x && x.status === "diajukan" && x.telaah ? `<br><small class="muted">perbaikan v${esc(x.versi)}</small>` : ""}</td><td>${tplBadge(x)}</td>
         <td class="num">${x && skor(x) !== null ? fmt(skor(x), 1) + "%" : "–"}</td><td>${x ? catatanBlok(x) || '<span class="muted">–</span>' : ""}</td>
@@ -286,31 +320,31 @@
   }
   function formTelaah(x, selesai) {
     const awal = x.telaah && x.telaah.cek && x.telaah.cek.length ? x.telaah.cek : (x.cekDosen || []);
-    const bg = modal(`<h2>Telaah RPS</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(x.namaDosen)} · versi ${x.versi} (${esc(tgl(x.diunggahAt))})</p>
+    const bg = modal(`<h2>Telaah ${D().nama}</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(x.namaDosen)} · versi ${x.versi} (${esc(tgl(x.diunggahAt))})</p>
       ${x.telaah && x.telaah.versi !== x.versi ? `<div class="notice info">Ini <b>unggahan perbaikan versi ${esc(x.versi)}</b>. Telaah sebelumnya pada versi ${esc(x.telaah.versi)} (${esc(x.telaah.keputusan === "disetujui" ? "disetujui" : "perlu revisi")}). Periksa apakah masukan berikut sudah ditindaklanjuti.</div>` : ""}
       ${catatanBlok(x) ? `<div style="margin:6px 0">${catatanBlok(x)}</div>` : ""}
-      <p class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" id="tLihat">Buka berkas RPS</button>${KR.templateObeUrl ? `<a class="btn sm ghost" href="${esc(KR.templateObeUrl)}" target="_blank" rel="noopener">Buka Template RPS OBE</a>` : ""}<span class="hint">Tanggal penyetoran: ${setorHtml(x)}</span></p>
-      <div class="field"><span><b>Kesesuaian dengan Template RPS OBE</b> institusi (format, urutan bagian, dan isian wajib templat)</span>
+      <p class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" id="tLihat">Buka berkas ${D().nama}</button>${KR.templateObeUrl && st.jenis === "rps" ? `<a class="btn sm ghost" href="${esc(KR.templateObeUrl)}" target="_blank" rel="noopener">Buka Template RPS OBE</a>` : ""}<span class="hint">Tanggal penyetoran: ${setorHtml(x)}</span></p>
+      <div class="field"><span>${D().tplLabel}</span>
         <div class="seg" id="tTpl" style="margin-top:4px">${Object.keys(TPL).map(k => `<button type="button" data-v="${k}" class="${x.telaah && x.telaah.template === k ? "on" : ""}">${TPL[k][0]}</button>`).join("")}</div></div>
-      <p class="hint">Centang komponen yang <b>terpenuhi</b>. Butir 1–9: komponen minimal RPS; butir 10–13: mutu RPS berbasis luaran (OBE). Centang awal berasal dari ${x.telaah ? "telaah sebelumnya" : "periksa mandiri dosen"}.</p>
-      <div style="display:grid;gap:4px">${KOMPONEN.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${awal[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < WAJIB ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div>
+      <p class="hint">Centang komponen yang <b>terpenuhi</b>. ${D().hintKomponen} Centang awal berasal dari ${x.telaah ? "telaah sebelumnya" : "periksa mandiri dosen"}.</p>
+      <div style="display:grid;gap:4px">${D().komponen.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${awal[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < D().wajib ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div>
       <p id="tSkor" class="hint"></p>
       <label class="field"><span>Catatan untuk dosen (wajib bila perlu revisi)</span><textarea id="tCat" rows="4">${esc(x.telaah ? x.telaah.catatan : "")}</textarea></label>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" id="tX">Batal</button><button class="btn danger" id="tRev">Perlu revisi</button><button class="btn" id="tOk">Setujui</button></div>`);
     let tpl = x.telaah ? x.telaah.template || "" : "";
     bg.querySelectorAll("#tTpl button").forEach(b => b.onclick = () => { tpl = b.dataset.v; bg.querySelectorAll("#tTpl button").forEach(c => c.classList.toggle("on", c === b)); });
     const boxes = [...bg.querySelectorAll("[data-c]")];
-    const hitung = () => { const n = boxes.filter(b => b.checked).length, w = boxes.slice(0, WAJIB).filter(b => b.checked).length; $("#tSkor", bg).innerHTML = `Skor: <b>${fmt(n / boxes.length * 100, 1)}%</b> (${n}/${boxes.length}); komponen minimal terpenuhi ${w}/${WAJIB}.`; };
+    const hitung = () => { const n = boxes.filter(b => b.checked).length, w = boxes.slice(0, D().wajib).filter(b => b.checked).length; $("#tSkor", bg).innerHTML = `Skor: <b>${fmt(n / boxes.length * 100, 1)}%</b> (${n}/${boxes.length}); komponen minimal terpenuhi ${w}/${D().wajib}.`; };
     boxes.forEach(b => b.onchange = hitung); hitung();
     $("#tLihat", bg).onclick = () => bukaBerkas({ action: "rpsBerkas", id: x.id });
     $("#tX", bg).onclick = () => bg.remove();
     const simpan = async keputusan => {
       const cek = boxes.map(b => b.checked), catatan = $("#tCat", bg).value.trim();
-      if (!tpl) return toast("Pilih penilaian kesesuaian dengan Template RPS OBE.");
+      if (!tpl) return toast(`Pilih penilaian kesesuaian dengan ${D().tplNama}.`);
       if (keputusan === "revisi" && catatan.length < 5) return toast("Tuliskan catatan perbaikan untuk dosen.");
-      if (keputusan === "disetujui" && tpl === "tidak" && !confirm("RPS dinilai tidak sesuai Template OBE. Tetap setujui?")) return;
-      if (keputusan === "disetujui" && cek.slice(0, WAJIB).some(v => !v) && !confirm("Ada komponen minimal RPS yang belum terpenuhi. Tetap setujui?")) return;
-      try { await kirim({ action: "rpsTelaah", id: x.id, prodiId: x.prodiId, template: tpl, cek, keputusan, catatan }); bg.remove(); toast(keputusan === "disetujui" ? "RPS disetujui." : "RPS dikembalikan kepada dosen untuk direvisi."); selesai(); }
+      if (keputusan === "disetujui" && tpl === "tidak" && !confirm(`${D().Nama} dinilai tidak sesuai ${D().tplNama}. Tetap setujui?`)) return;
+      if (keputusan === "disetujui" && cek.slice(0, D().wajib).some(v => !v) && !confirm(`Ada komponen minimal ${D().nama} yang belum terpenuhi. Tetap setujui?`)) return;
+      try { await kirim({ action: "rpsTelaah", id: x.id, prodiId: x.prodiId, template: tpl, cek, keputusan, catatan }); bg.remove(); toast(keputusan === "disetujui" ? `${D().Nama} disetujui.` : `${D().Nama} dikembalikan kepada dosen untuk direvisi.`); selesai(); }
       catch (e) { toast(e.message, 5000); }
     };
     $("#tOk", bg).onclick = () => simpan("disetujui"); $("#tRev", bg).onclick = () => simpan("revisi");
@@ -319,7 +353,7 @@
     const ses = Session.get();
     const lama = ses.role === "kajur" ? (x.catatanKajur || {}).catatan : ((x.catatanPimpinan || []).find(c => c.jabatanKey === ses.jabatanKey) || {}).catatan;
     const bg = modal(`<h2>Masukan ${esc(ses.jabatan || "")}</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(namaProdi(x.prodiId))} · ${esc(x.namaDosen)}</p>${catatanBlok(x)}
-      <p class="hint" style="margin-top:8px">Masukan Anda tampil pada halaman "RPS Saya" dosen pengampu sebagai RPS yang perlu diperbaiki, sehingga dosen dapat mengunggah perbaikan. Keputusan Disetujui/Perlu revisi tetap ditetapkan Ketua Program Studi.</p>
+      <p class="hint" style="margin-top:8px">Masukan Anda tampil pada halaman "${D().Judul} Saya" dosen pengampu sebagai ${D().nama} yang perlu diperbaiki, sehingga dosen dapat mengunggah perbaikan. Keputusan Disetujui/Perlu revisi tetap ditetapkan Ketua Program Studi.</p>
       <label class="field" style="margin-top:8px"><span>Masukan Anda untuk dosen dan Ketua Program Studi (kosongkan untuk menghapus)</span><textarea id="cIsi" rows="4">${esc(lama || "")}</textarea></label>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" id="cX">Batal</button><button class="btn" id="cGo">Simpan catatan</button></div>`, 640);
     $("#cX", bg).onclick = () => bg.remove();
@@ -329,7 +363,7 @@
   /* ---------------- KETUA JURUSAN / PIMPINAN ---------------- */
   async function viewMonitor(body) {
     const ses = Session.get(), kb = isKapusbangdik(ses);
-    const tabs = ["Rekap program studi", "Daftar RPS", "Daftar dosen"].concat(kb ? ["Mata kuliah (SIAKAD)"] : []);
+    const tabs = ["Rekap program studi", `Daftar ${D().nama}`, "Daftar dosen"].concat(kb ? ["Mata kuliah (SIAKAD)"] : []);
     if (st.tab >= tabs.length) st.tab = 0;
     if (st.tab === 2) { body.innerHTML = tabsHtml(tabs) + `<div id="rIsi"></div>`; bindTabs(view); return isiTab($("#rIsi"), viewDosenList); }
     if (st.tab === 3) { body.innerHTML = tabsHtml(tabs) + `<div class="filters">${semPilih()}</div><div id="rIsi"></div>`; bindTabs(view); bindSem(view); return isiTab($("#rIsi"), viewMk); }
@@ -346,17 +380,17 @@
     }
     /* kepatuhan per komponen dari RPS yang sudah ditelaah */
     const ditelaah = semua.map(r => r.rps).filter(x => x && x.telaah && x.telaah.cek);
-    const komp = KOMPONEN.map((k, i) => ({ k, pct: ditelaah.length ? ditelaah.filter(x => x.telaah.cek[i]).length / ditelaah.length * 100 : null }));
+    const komp = D().komponen.map((k, i) => ({ k, pct: ditelaah.length ? ditelaah.filter(x => x.telaah.cek[i]).length / ditelaah.length * 100 : null }));
     body.innerHTML = tabsHtml(tabs) + `<div class="filters">${semPilih()}<div class="row" style="align-self:end"><button class="btn ghost" id="rXlsx">Unduh rekap (XLSX)</button></div></div>
       ${kpiRingkas(s)}
-      <div class="grid g2"><div class="card"><h3>Status RPS per program studi</h3><div class="chart tall"><canvas id="rCh"></canvas></div></div>
-        <div class="card"><h3>Pemenuhan komponen RPS</h3><p class="hint">Persentase RPS yang memenuhi tiap komponen, dari ${ditelaah.length} RPS yang telah ditelaah.</p>
-        ${komp.map((x, i) => `<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span>${i + 1}. ${esc(x.k.k)}${i < WAJIB ? "" : " (mutu)"}</span><b>${x.pct === null ? "–" : fmt(x.pct, 1) + "%"}</b></div>
+      <div class="grid g2"><div class="card"><h3>Status ${D().nama} per program studi</h3><div class="chart tall"><canvas id="rCh"></canvas></div></div>
+        <div class="card"><h3>Pemenuhan komponen ${D().nama}</h3><p class="hint">Persentase ${D().nama} yang memenuhi tiap komponen, dari ${ditelaah.length} ${D().nama} yang telah ditelaah.</p>
+        ${komp.map((x, i) => `<div style="margin:6px 0"><div class="row" style="justify-content:space-between"><span>${i + 1}. ${esc(x.k.k)}${i < D().wajib ? "" : " (mutu)"}</span><b>${x.pct === null ? "–" : fmt(x.pct, 1) + "%"}</b></div>
           <div style="height:7px;background:var(--line);border-radius:5px;overflow:hidden"><div style="height:100%;width:${x.pct || 0}%;background:${x.pct >= 90 ? "var(--green)" : x.pct >= 70 ? "var(--amber)" : "var(--red)"}"></div></div></div>`).join("")}</div></div>
-      <div class="card"><h3>Rekap per program studi</h3><div class="tbl-wrap"><table><thead><tr><th>Program studi</th><th class="num">Mata kuliah</th><th class="num">Diunggah</th><th class="num">Disetujui</th><th class="num">Menunggu</th><th class="num">Revisi</th><th class="num">Belum</th><th class="num">Sesuai Template OBE</th>${batasSetor() ? '<th class="num">Terlambat</th>' : ""}<th class="num">Cakupan disetujui</th><th class="num">Skor rata-rata</th></tr></thead><tbody>
+      <div class="card"><h3>Rekap per program studi</h3><div class="tbl-wrap"><table><thead><tr><th>Program studi</th><th class="num">Mata kuliah</th><th class="num">Diunggah</th><th class="num">Disetujui</th><th class="num">Menunggu</th><th class="num">Revisi</th><th class="num">Belum</th><th class="num">${D().tplKpi}</th>${batasSetor() ? '<th class="num">Terlambat</th>' : ""}<th class="num">Cakupan disetujui</th><th class="num">Skor rata-rata</th></tr></thead><tbody>
         ${per.map(x => `<tr><td><a href="#" data-pr="${x.p.id}">${esc(x.p.nama)}</a></td><td class="num">${x.s.mk || "–"}</td><td class="num">${x.s.unggah}</td><td class="num">${x.s.setuju}</td><td class="num">${x.s.tunggu}</td><td class="num">${x.s.revisi}</td><td class="num">${x.s.mk ? x.s.belum : "–"}</td><td class="num">${x.s.tplNilai ? x.s.tpl + "/" + x.s.tplNilai : "–"}</td>${batasSetor() ? `<td class="num">${x.s.telat}</td>` : ""}
           <td class="num">${x.s.mk ? `<span class="badge ${x.s.setuju / x.s.mk >= 1 ? "b-ok" : x.s.setuju / x.s.mk >= 0.7 ? "b-warn" : "b-bad"}">${fmt(x.s.setuju / x.s.mk * 100, 1)}%</span>` : "–"}</td><td class="num">${x.s.skor === null ? "–" : fmt(x.s.skor, 1) + "%"}</td></tr>`).join("")}
-      </tbody></table></div><p class="hint">Cakupan = RPS disetujui ÷ mata kuliah berjalan menurut SIAKAD. Klik nama program studi untuk melihat daftar RPS-nya.</p></div>`;
+      </tbody></table></div><p class="hint">Cakupan = ${D().nama} disetujui ÷ mata kuliah berjalan menurut SIAKAD. Klik nama program studi untuk melihat daftar ${D().nama} program studi tersebut.</p></div>`;
     bindTabs(view); bindSem(view);
     body.querySelectorAll("[data-pr]").forEach(a => a.onclick = e => { e.preventDefault(); st.prodi = a.dataset.pr; st.tab = 1; view(); });
     $("#rXlsx").onclick = () => unduhRekap(per);
@@ -377,13 +411,13 @@
   }
   function unduhRekap(per) {
     const sem = (Data.semester(st.sem) || {}).label || st.sem;
-    const rekap = [["Program studi", "Kode", "Jurusan", "Jenjang", "Mata kuliah berjalan", "RPS diunggah", "Disetujui", "Menunggu telaah", "Perlu revisi", "Belum diunggah", "Sesuai Template OBE", "RPS dinilai template", "Disetor terlambat", "Cakupan disetujui (%)", "Skor telaah rata-rata (%)"]]
+    const rekap = [["Program studi", "Kode", "Jurusan", "Jenjang", "Mata kuliah berjalan", `${D().Nama} diunggah`, "Disetujui", "Menunggu telaah", "Perlu revisi", "Belum diunggah", D().tplKpi, `${D().Nama} dinilai (${D().tplKolom})`, "Disetor terlambat", "Cakupan disetujui (%)", "Skor telaah rata-rata (%)"]]
       .concat(per.map(x => [x.p.nama, x.p.kode, x.p.jurusan, x.p.jenjang, x.s.mk, x.s.unggah, x.s.setuju, x.s.tunggu, x.s.revisi, x.s.mk ? x.s.belum : "", x.s.tpl, x.s.tplNilai, batasSetor() ? x.s.telat : "", x.s.mk ? Math.round(x.s.setuju / x.s.mk * 1000) / 10 : "", x.s.skor === null ? "" : Math.round(x.s.skor * 10) / 10]));
-    const rinci = [["Program studi", "Kode MK", "Mata kuliah", "sks", "Semester MK", "Dosen", "Status", "Tanggal penyetoran", "Versi", "Unggahan terakhir", "Kesesuaian Template OBE", "Skor telaah (%)"].concat(KOMPONEN.map((k, i) => "K" + (i + 1) + " " + k.k)).concat(["Catatan Ketua Program Studi"])];
+    const rinci = [["Program studi", "Kode MK", "Mata kuliah", "sks", "Semester MK", "Dosen", "Status", "Tanggal penyetoran", "Versi", "Unggahan terakhir", `Kesesuaian (${D().tplKolom})`, "Skor telaah (%)"].concat(D().komponen.map((k, i) => "K" + (i + 1) + " " + k.k)).concat(["Catatan Ketua Program Studi"])];
     per.forEach(x => x.rows.forEach(r => { const y = r.rps, k = r.mk || y;
       rinci.push([x.p.nama, k.kodeMk, k.namaMk, k.sks, k.semesterMk, y ? y.namaDosen : (r.mk.namaDosen || ""), y ? (ST[y.status] || [""])[0] : "Belum diunggah", y && y.disetorAt ? tgl(y.disetorAt) + (terlambat(y) ? " (terlambat)" : "") : "", y ? y.versi : "", y ? tgl(y.diunggahAt) : "", y && y.telaah && TPL[y.telaah.template] ? TPL[y.telaah.template][0] : "", y && skor(y) !== null ? skor(y) : ""]
-        .concat(KOMPONEN.map((c, i) => y && y.telaah ? (y.telaah.cek[i] ? "Ya" : "Tidak") : "")).concat([y && y.telaah ? y.telaah.catatan : ""])); }));
-    M.toXlsx([{ name: "Rekap", rows: rekap }, { name: "Rincian RPS", rows: rinci }]).then(b => M.download(`MonevRPS_${st.sem}.xlsx`, b));
+        .concat(D().komponen.map((c, i) => y && y.telaah ? (y.telaah.cek[i] ? "Ya" : "Tidak") : "")).concat([y && y.telaah ? y.telaah.catatan : ""])); }));
+    M.toXlsx([{ name: "Rekap", rows: rekap }, { name: `Rincian ${D().nama}`, rows: rinci }]).then(b => M.download(`${D().berkasXlsx}_${st.sem}.xlsx`, b));
     toast("Rekap " + sem + " sedang disusun…");
   }
 
@@ -452,5 +486,5 @@
     };
   }
 
-  window.MONEV_RPS = { view, KOMPONEN };
+  window.MONEV_RPS = { view, KOMPONEN, KOMPONEN_KONTRAK };
 })();
