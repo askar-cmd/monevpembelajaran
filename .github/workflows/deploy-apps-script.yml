@@ -1,0 +1,92 @@
+# Memperbarui server Google Apps Script secara otomatis setiap kali apps-script/Code.gs berubah di cabang main.
+# Kode ditempel ke proyek Apps Script milik Kapusbangdik, lalu dibuat Versi baru pada deployment YANG SAMA
+# (URL /exec tetap). Panduan dan penyiapan satu kali: docs/PANDUAN_DEPLOY_RPS_KURIKULUM.md
+#
+# Rahasia (Settings → Secrets and variables → Actions):
+#   CLASPRC_JSON        isi ~/.clasprc.json hasil `clasp login` akun pemilik Apps Script
+#   APPS_SCRIPT_ID      ID skrip (Apps Script → Setelan proyek → ID Skrip)
+# Variabel/rahasia opsional:
+#   APPS_SCRIPT_DEPLOYMENT_ID  bila kosong, diambil dari apiUrl di assets/js/config.js
+name: Perbarui server Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps-script/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Pemeriksaan wajib
+        run: node -e "new Function(require('fs').readFileSync('apps-script/Code.gs','utf8'))" && echo "Sintaks Code.gs baik"
+
+      - name: Siapkan clasp dan kredensial
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$APPS_SCRIPT_ID" ]; then
+            echo "::error::Rahasia CLASPRC_JSON atau APPS_SCRIPT_ID belum diisi. Lihat docs/PANDUAN_DEPLOY_RPS_KURIKULUM.md"; exit 1; fi
+          npm i -g @google/clasp@2.4.2 >/dev/null
+          umask 077; printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          mkdir -p /tmp/gas && cd /tmp/gas
+          printf '{"scriptId":"%s","rootDir":"."}' "$APPS_SCRIPT_ID" > .clasp.json
+
+      - name: Ambil proyek di server dan pastikan aman ditimpa
+        working-directory: /tmp/gas
+        run: |
+          clasp pull
+          echo "Berkas di server:"; ls -1
+          # Hanya berkas Kode/Code.gs dan appsscript.json yang boleh ada; berkas lain akan terhapus oleh clasp push.
+          lain=$(ls -1 | grep -vE '^(\.clasp\.json|appsscript\.json|Kode\.(gs|js)|Code\.(gs|js))$' || true)
+          if [ -n "$lain" ]; then echo "::error::Proyek Apps Script memuat berkas lain ($lain). Tambahkan ke apps-script/ di repositori dulu."; exit 1; fi
+          mkdir -p /tmp/cadangan && cp -r . /tmp/cadangan/
+
+      - name: Tempel Code.gs (manifest appsscript.json di server dipertahankan)
+        working-directory: /tmp/gas
+        run: |
+          rm -f Kode.gs Kode.js Code.js
+          cp "$GITHUB_WORKSPACE/apps-script/Code.gs" Code.gs
+          clasp push --force
+
+      - name: Buat Versi baru pada deployment yang sama
+        working-directory: /tmp/gas
+        env:
+          DEP_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID || vars.APPS_SCRIPT_DEPLOYMENT_ID }}
+        run: |
+          [ -n "$DEP_ID" ] || DEP_ID=$(grep -oE 'macros/s/[A-Za-z0-9_-]+/exec' "$GITHUB_WORKSPACE/assets/js/config.js" | sed -E 's#macros/s/(.*)/exec#\1#')
+          [ -n "$DEP_ID" ] || { echo "::error::ID deployment tidak ditemukan"; exit 1; }
+          clasp deploy -i "$DEP_ID" -d "GitHub ${GITHUB_SHA::7}"
+          echo "DEP_ID=$DEP_ID" >> "$GITHUB_ENV"
+
+      - name: Uji server
+        run: |
+          sleep 5
+          u="https://script.google.com/macros/s/$DEP_ID/exec"
+          r=$(curl -sL --max-time 60 "$u?action=kurikulumList")
+          echo "kurikulumList tanpa login → $r"
+          echo "$r" | grep -q '"ok":false' || { echo "::error::Server tidak menjawab JSON"; exit 1; }
+          if echo "$r" | grep -q 'tidak dikenal'; then echo "::error::Server masih versi lama"; exit 1; fi
+          if echo "$r" | grep -qiE 'authoriz|izin|permission'; then
+            echo "::warning::Server meminta izin baru. Buka Apps Script, jalankan izinkanDrive sekali."; fi
+          echo "Server aktif dengan kode terbaru."
+
+      - name: Hapus kredensial
+        if: always()
+        run: rm -f ~/.clasprc.json
