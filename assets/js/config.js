@@ -117,6 +117,17 @@ window.MONEV_CONFIG = {
     akreditasi: { kode: "IKM 17.3.14", label: "Program Studi Terakreditasi Unggul/Internasional", target: 100, satuan: "%", arah: "naik" }
   },
 
+  /* Monev RPS: tautan Template RPS OBE institusi (Google Drive) dan batas penyetoran RPS per semester (yyyy-mm-dd).
+   * Kosongkan bila belum ditetapkan; status "tepat waktu/terlambat" hanya tampil bila batas diisi. */
+  rps: {
+    templateObeUrl: "",
+    batasPenyetoran: { "ganjil-2026-2027": "" }
+  },
+
+  /* Monev Kurikulum: acuan beban belajar minimal per jenjang (sks) untuk penanda pada rekap.
+   * WAJIB DIVERIFIKASI terhadap Permendikbudristek No. 53 Tahun 2023 sebelum dipakai sebagai acuan resmi. */
+  sksMinimal: { "D-III": 108, "Sarjana Terapan": 144, "Profesi": 24 },
+
   /* Ambang peringatan dini (early warning) pada dasbor pimpinan */
   ambang: {
     kehadiranDosen: 100,   // standar: dosen hadir sesuai jadwal (16 pertemuan)

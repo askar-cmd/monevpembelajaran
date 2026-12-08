@@ -77,12 +77,15 @@
     const ses = Session.get();
     const sesNav = Session.get();
     const isKajur = !!(sesNav && sesNav.role === "kajur");
-    const links = [["#/dasbor", "Dashboard Institusi"], ["#/prodi", "Dashboard Program Studi"]];
-    if (!isKajur) links.push(["#/isi", "Pengisian Instrumen"]);
+    const isDosen = !!(sesNav && sesNav.role === "dosen");
+    const links = isDosen ? [["#/rps", "RPS Saya"], ["#/dasbor", "Dashboard Institusi"]] : [["#/dasbor", "Dashboard Institusi"], ["#/prodi", "Dashboard Program Studi"]];
+    if (!isKajur && !isDosen) links.push(["#/isi", "Pengisian Instrumen"]);
+    if (!isDosen && Api.enabled()) links.push(["#/rps", "Monev RPS"], ["#/kurikulum", "Monev Kurikulum"]);
     links.push(["#/laporan", "Laporan"], ["#/pejabat", "Pejabat"], ["#/panduan", "Panduan"]);
+    if (isDosen) links.splice(2, links.length - 2, ["#/panduan", "Panduan"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(5, 0, ["#/koreksi", "Koreksi Data"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(6, 0, ["#/kontrol", "Kontrol Catatan"]);
-    if (sesNav && Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/pengumuman", "Pengumuman"]);
+    if (sesNav && !isDosen && Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/pengumuman", "Pengumuman"]);
     $("#nav").innerHTML = links.map(([h, t]) => `<a href="${h}" class="${route.startsWith(h.slice(1)) ? "on" : ""}">${t}</a>`).join("");
     const who = ses ? (ses.role === "prodi" ? (Data.prodi(ses.prodiId) || {}).nama : (ses.jabatan || "Pimpinan")) : (Api.enabled() ? "Belum masuk" : "Mode lokal");
     $("#user").innerHTML = `<span title="${esc(ses && ses.nama ? ses.nama + " — " + who : who)}">${esc(who)}</span>${ses ? `<button id="btnOut">Keluar</button>` : Api.enabled() ? `<button id="btnIn">Masuk</button>` : ""}`;
@@ -95,9 +98,10 @@
    * Kunci admin hanya untuk akses darurat. */
   function loginModal(roleHint, cb) {
     const ket = { prodi: "Ketua Program Studi untuk mengisi instrumen", pimpinan: "pimpinan untuk menulis catatan dan arahan", kajur: "Ketua Jurusan" }[roleHint] || "";
-    modal(`<h2>Masuk</h2><p class="muted">Masuk dengan <b>NIP</b> dan <b>PIN</b>${ket ? " sebagai " + ket : ""}. Peran dikenali otomatis dari NIP pejabat yang sedang menjabat:
-      Ketua Program Studi, Ketua Jurusan, Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, atau Kepala Pusat Pengembangan Pendidikan.</p>
-      <div id="lgS"><label class="field"><span>NIP</span><input id="lgNip" inputmode="numeric" autocomplete="username" placeholder="18 digit, boleh dengan spasi"></label>
+    modal(`<h2>Masuk</h2><p class="muted">Pejabat masuk dengan <b>NIP</b> dan <b>PIN</b>${ket ? " sebagai " + ket : ""}; peran dikenali otomatis dari NIP pejabat yang sedang menjabat
+      (Ketua Program Studi, Ketua Jurusan, Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, atau Kepala Pusat Pengembangan Pendidikan).
+      <b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN (PIN awal 1234) untuk mengunggah RPS.</p>
+      <div id="lgS"><label class="field"><span>NIP (pejabat) atau NIDN (dosen)</span><input id="lgNip" inputmode="numeric" autocomplete="username" placeholder="NIP 18 digit atau NIDN 10 digit"></label>
       <label class="field" style="margin-top:8px"><span>PIN</span><input type="password" id="lgPin" inputmode="numeric" autocomplete="current-password"></label></div>
       <div id="lgP" class="field" style="display:none"><span>Kunci admin (akses darurat Pusbangdik)</span><input type="password" id="lgKey" autocomplete="off"></div>
       <p class="hint" style="margin-top:10px"><a href="#" id="lgMode">Masuk dengan kunci admin (darurat)</a></p>
@@ -110,10 +114,11 @@
         const go = async () => {
           let ses;
           if (admin) ses = { key: $("#lgKey", bg).value.trim() };
-          else { ses = { nip: $("#lgNip", bg).value.replace(/\s+/g, ""), pin: $("#lgPin", bg).value.trim() }; if (!/^\d{18}$/.test(ses.nip)) { toast("NIP harus 18 digit angka."); return; } }
+          else { ses = { nip: $("#lgNip", bg).value.replace(/\s+/g, ""), pin: $("#lgPin", bg).value.trim() }; if (!/^\d{10,18}$/.test(ses.nip)) { toast("Isi NIP 18 digit (pejabat) atau NIDN 10 digit (dosen)."); return; } }
           try {
             const j = await Api.get(Object.assign({ action: "auth" }, ses));
-            Object.assign(ses, { role: j.role, nama: j.nama || "", jabatan: j.jabatan || (j.role === "pimpinan" ? "Admin" : ""), jabatanKey: j.jabatanKey || (ses.key ? "admin" : ""), jurusan: j.jurusan || "", prodiId: j.prodiId || "" });
+            Object.assign(ses, { role: j.role, nama: j.nama || "", jabatan: j.jabatan || (j.role === "pimpinan" ? "Admin" : ""), jabatanKey: j.jabatanKey || (ses.key ? "admin" : ""), jurusan: j.jurusan || "", prodiId: j.prodiId || "", homebase: j.homebase || "" });
+            if (j.role === "dosen" && !cb) cb = () => { location.hash = "#/rps"; route_(); };
             if (j.role === "kajur") { state.jurusan = j.jurusan; saveFilter(); }
             if (j.wajibGantiPin) { bg.remove(); return gantiPinModal(ses, cb); }
             Session.set(ses); Data.server = {}; Data.loadedSemesters = {}; if (window.MONEV.Pejabat) window.MONEV.Pejabat.reset(); bg.remove(); toast("Selamat datang, " + (ses.nama || ses.jabatan)); (cb || route_)();
@@ -126,7 +131,7 @@
 
   /* PIN standar wajib diganti pada login pertama */
   function gantiPinModal(ses, cb) {
-    modal(`<h2>Ganti PIN</h2><p class="muted">Selamat datang, <b>${esc(ses.nama || "")}</b>${ses.jabatan ? " (" + esc(ses.jabatan) + ")" : ""}. Anda masih memakai PIN standar. Demi keamanan akun, buat PIN pribadi 6 digit (bukan 123456, bukan angka berurutan atau berulang).</p>
+    modal(`<h2>Ganti PIN</h2><p class="muted">Selamat datang, <b>${esc(ses.nama || "")}</b>${ses.jabatan ? " (" + esc(ses.jabatan) + ")" : ""}. Anda masih memakai PIN awal. Demi keamanan akun, buat PIN pribadi ${ses.role === "dosen" ? "4–6 digit (bukan 1234" : "6 digit (bukan 123456"}, bukan angka berurutan atau berulang).</p>
       <label class="field"><span>PIN baru</span><input type="password" id="gpBaru" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
       <label class="field" style="margin-top:8px"><span>Ulangi PIN baru</span><input type="password" id="gpUlang" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
       <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" id="gpX">Batal</button><button class="btn" id="gpGo">Simpan PIN</button></div>`,
@@ -134,7 +139,7 @@
         $("#gpX", bg).onclick = () => bg.remove();
         $("#gpGo", bg).onclick = async () => {
           const a = $("#gpBaru", bg).value.trim(), b = $("#gpUlang", bg).value.trim();
-          if (!/^\d{6}$/.test(a)) return toast("PIN baru harus 6 digit angka.");
+          if (ses.role === "dosen" ? !/^\d{4,6}$/.test(a) : !/^\d{6}$/.test(a)) return toast(ses.role === "dosen" ? "PIN baru harus 4–6 digit angka." : "PIN baru harus 6 digit angka.");
           if (a !== b) return toast("Ulangan PIN tidak sama.");
           try {
             await Api.post({ action: "gantiPin", nip: ses.nip, pin: ses.pin, pinBaru: a });
@@ -599,6 +604,19 @@
         <li>Periksa isian program studi sebelum Ketua Program Studi menekan <b>Kirim versi final</b>.</li>
         <li>Tulis <b>Catatan Ketua Jurusan</b> pada Dashboard Program Studi sebagai bahan pembinaan dan tindak lanjut.</li>
       </ol></div>
+      <div class="card"><h3>Monev RPS (dosen, Ketua Program Studi, Ketua Jurusan, Pusbangdik)</h3><ol>
+        <li><b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN awal <b>1234</b>, lalu wajib mengganti PIN (4–6 digit). NIDN bersifat publik di PDDikti, sehingga PIN awal tidak boleh dipertahankan.</li>
+        <li>Menu <b>RPS Saya</b>: pilih mata kuliah dari daftar SIAKAD atau tekan <b>+ Unggah RPS</b>, isi data mata kuliah, unggah berkas (PDF disarankan, maks. 8 MB), dan lakukan periksa mandiri 13 komponen. Tanggal penyetoran pertama tercatat otomatis dan tidak berubah saat revisi.</li>
+        <li><b>Ketua Program Studi</b>: menu <b>Monev RPS</b> → <b>Telaah</b>: nilai <b>kesesuaian dengan Template RPS OBE</b> (Sesuai/Sebagian/Tidak), centang 13 komponen, lalu <b>Setujui</b> atau <b>Perlu revisi</b> dengan catatan untuk dosen. Tab <b>Daftar dosen</b> untuk mendaftarkan dosen jurusannya dan mengembalikan PIN ke 1234.</li>
+        <li><b>Ketua Jurusan</b> memantau RPS seluruh program studi di jurusannya dan memberi catatan; <b>Pusbangdik/pimpinan</b> memantau rekap 20 program studi, mengunduh rekap XLSX, dan (Kapusbangdik) mengimpor <b>mata kuliah berjalan dari SIAKAD</b> sebagai acuan cakupan.</li>
+        <li>Berkas RPS tersimpan di Google Drive akun server dan hanya dapat dibuka melalui aplikasi oleh dosen pemilik, Ketua Program Studi, Ketua Jurusan terkait, dan pimpinan.</li>
+      </ol></div>
+      <div class="card"><h3>Monev Kurikulum (Ketua Program Studi)</h3><ol>
+        <li>Menu <b>Monev Kurikulum</b> → <b>+ Kurikulum</b>: isi tahun kurikulum, jumlah sks lulus, nomor SK penetapan, nama pejabat yang menetapkan, semester mulai digunakan, serta tanggal mulai dan selesai workshop kurikulum.</li>
+        <li>Unggah tiga berkas: <b>SK penetapan</b>, <b>dokumen kurikulum</b>, dan <b>laporan workshop kurikulum</b>. Kelengkapan dihitung dari 10 butir tersebut.</li>
+        <li>Kurikulum baru tidak menghapus kurikulum lama; centang "kurikulum yang sedang berlaku" agar rekap memakai kurikulum yang benar.</li>
+        <li>Ketua Jurusan dan pimpinan menelaah rekap dan memberi catatan pada tombol <b>Rincian</b>.</li>
+      </ol></div>
       <div class="card"><h3>Untuk Pimpinan / Pusbangdik</h3><ol>
         <li>Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, dan Kepala Pusat Pengembangan Pendidikan masuk dengan <b>NIP</b> dan <b>PIN</b>.</li>
         <li><b>Dashboard 20 Program Studi</b>: filter menurut semester, jenjang (D-III / Sarjana Terapan / Profesi), dan jurusan.</li>
@@ -637,7 +655,8 @@
       <div class="card"><h3>Dasar acuan</h3><ul class="clean">
         <li>Permendikbudristek No. 53 Tahun 2023 tentang Penjaminan Mutu Pendidikan Tinggi (SN Dikti dan siklus PPEPP).</li>
         <li>Rencana Strategis Bisnis (RSB) BLU Poltekkes Kemenkes Makassar dan Bahan LKJ 2026 (IKM 17.3.x).</li>
-        <li>Format Monitoring Pembelajaran TA 2025/2026 (Pusbangdik), dikembangkan menjadi Bagian A–M.</li></ul></div>
+        <li>Format Monitoring Pembelajaran TA 2025/2026 (Pusbangdik), dikembangkan menjadi Bagian A–M.</li>
+        <li>Komponen minimal RPS (butir 1–9 telaah RPS): rumusan Permendikbud No. 3 Tahun 2020 Pasal 12 ayat (3), yang telah dicabut oleh Permendikbudristek No. 53 Tahun 2023; dipakai sebagai acuan format dan perlu dicocokkan dengan Panduan Penyusunan Kurikulum Pendidikan Tinggi Edisi V (Ditjen Diktiristek, 2024).</li></ul></div>
     </div>`;
   }
 
@@ -742,6 +761,8 @@
     if (a === "laporan") return viewLaporan();
     if (a === "pejabat") return window.MONEV_PEJABAT.view();
     if (a === "pengumuman") return window.MONEV_PENGUMUMAN.view();
+    if (a === "rps") return window.MONEV_RPS.view();
+    if (a === "kurikulum") return window.MONEV_KURIKULUM.view();
     if (a === "panduan") return viewPanduan();
     return viewDasbor();
   }

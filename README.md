@@ -139,6 +139,15 @@ Agar evaluasi lebih akuntabel, format Genap 2025/2026 dikembangkan sebagai berik
 - **Bagian L — Indikator tambahan**: pemanfaatan LMS Edlink (8 dari 12 program studi melaporkan kendala Edlink), indeks EDOM, dan jumlah dosen terlatih OBE.
 - **Bagian M — Bukti dukung**: tautan Google Drive per bagian.
 
+## 7a. Monev RPS dan Monev Kurikulum (Desember 2026)
+
+- **Monev RPS** (`assets/js/rps.js`): dosen masuk dengan **NIDN + PIN** (PIN awal `1234`, wajib diganti), mengunggah RPS (PDF/DOCX ≤ 8 MB) per mata kuliah per program studi. Ketua Program Studi menelaah: kesesuaian dengan **Template RPS OBE**, 13 komponen (9 komponen minimal + 4 butir mutu OBE), lalu *Disetujui* / *Perlu revisi*. Tanggal penyetoran pertama tercatat otomatis. Ketua Jurusan dan pimpinan memantau dan memberi catatan; rekap dapat diunduh (XLSX).
+- **Daftar dosen** (sheet `Dosen`) dikelola Kapusbangdik, Ketua Jurusan, dan Ketua Program Studi (jurusannya) melalui menu Monev RPS → *Daftar dosen* (bisa tempel dari Excel). **Isi daftar dosen tidak boleh ditulis ke repositori.**
+- **Mata kuliah berjalan** (sheet `MataKuliah`) diimpor Kapusbangdik dari SIAKAD (tempel dari Excel) sebagai acuan cakupan RPS dan daftar "RPS Saya" setiap dosen.
+- **Monev Kurikulum** (`assets/js/kurikulum.js`): Ketua Program Studi mengisi jumlah sks lulus, tahun kurikulum, nomor SK penetapan, pejabat yang menetapkan, semester mulai digunakan, tanggal mulai/selesai workshop, serta mengunggah SK, dokumen kurikulum, dan laporan workshop.
+- Konfigurasi di `config.js`: `rps.templateObeUrl` (tautan templat), `rps.batasPenyetoran` (batas per semester), `sksMinimal` (acuan, wajib diverifikasi).
+- **Aktivasi server**: tempel `Code.gs` baru → jalankan fungsi `izinkanDrive` sekali (izin Google Drive; membuat folder "Monev Pembelajaran — Berkas RPS") → Terapkan → Kelola deployment → Versi baru.
+
 ## 8. Target dan ambang
 
 Target KPI pada `config.js` (Uji Kompetensi 95,51%, tepat waktu 100%, rasio 1:28, Bahasa Inggris 10,31%,

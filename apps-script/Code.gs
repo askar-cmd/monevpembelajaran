@@ -152,6 +152,366 @@ function daftarBaca_() {
 }
 function kapusbangdik_(q) { const m = manajemen_(q); return m && (m.role === "admin" || m.jabatanKey === "kapusbangdik") ? m : null; }
 
+/* ================================================================
+ * MONEV RPS (unggahan dosen) DAN MONEV KURIKULUM
+ * ----------------------------------------------------------------
+ * Sheet "Dosen": daftar dosen yang dapat login untuk mengunggah RPS dengan NIDN (atau NUPTK/NIDK bagi yang
+ *   belum memiliki NIDN) + PIN. PIN awal dosen 1234 dan wajib diganti pada login pertama (NIDN bersifat publik
+ *   di PDDikti). Didaftarkan oleh Kapusbangdik, Ketua Jurusan, atau Ketua Program Studi (homebase jurusannya).
+ *   Isi sheet ini TIDAK PERNAH ditulis ke repositori (publik).
+ * Sheet "MataKuliah": mata kuliah yang berjalan per semester beserta dosen pengampunya (diimpor Kapusbangdik
+ *   dari SIAKAD); menjadi acuan "RPS yang wajib diunggah" dan cakupan monitoring.
+ * Sheet "RPS": satu baris per mata kuliah per program studi per semester. Berkas RPS disimpan di
+ *   folder Google Drive milik akun pemilik skrip (tidak dibagikan publik); hanya dapat diunduh melalui
+ *   aplikasi oleh dosen pemilik, Ketua Program Studi, Ketua Jurusan terkait, dan pimpinan.
+ * Sheet "Kurikulum": dokumen kurikulum yang diunggah Ketua Program Studi (SK penetapan, dokumen kurikulum,
+ *   laporan workshop kurikulum) beserta datanya. Satu baris per kurikulum; kurikulum baru tidak menghapus yang lama.
+ * Fungsi DriveApp memerlukan izin baru: setelah menempel kode ini, jalankan izinkanDrive() sekali.
+ * ================================================================ */
+const KOLOM_DOSEN = ["nidn", "nama", "homebase (jurusan atau prodiId)", "PIN", "aktif (TRUE/FALSE)", "dicatat oleh", "waktu"];
+const KOLOM_MK = ["semester", "prodiId", "kodeMk", "namaMk", "sks", "semesterMk", "kelas", "nidnDosen (pisahkan dengan koma)", "namaDosen", "diimpor"];
+const PIN_DOSEN = "1234";
+const KOLOM_RPS = ["id", "semester", "prodiId", "kodeMk", "namaMk", "sks", "semesterMk", "nipDosen", "namaDosen", "dosenTim", "fileId", "fileNama", "fileMime", "versi", "diunggahAt", "status", "cekDosen", "telaah", "catatanKajur", "catatanPimpinan", "riwayat", "disetorAt"];
+const KOLOM_KURIKULUM = ["id", "prodiId", "tahunKurikulum", "sksLulus", "nomorSk", "tanggalSk", "pejabatPenetap", "semesterMulai", "workshopMulai", "workshopSelesai", "berkas", "status", "diperbarui", "oleh", "catatan", "riwayat"];
+const JENIS_BERKAS_KURIKULUM = { sk: "SK penetapan kurikulum", kurikulum: "Dokumen kurikulum", workshop: "Laporan workshop kurikulum" };
+const JUMLAH_KOMPONEN_RPS = 13;
+const MAKS_BERKAS_RPS = 8 * 1024 * 1024; // 8 MB
+const MIME_RPS = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"];
+
+function izinkanDrive() { const f = folderRps_(); Logger.log("Folder berkas RPS: " + f.getName() + " — " + f.getUrl()); }
+function lembar_(nama, kolom) {
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getSheetByName(nama) || ss.insertSheet(nama);
+  if (sh.getLastRow() < 1) { sh.appendRow(kolom); sh.setFrozenRows(1); }
+  return sh;
+}
+const idDosen_ = x => String(x || "").replace(/\s+/g, "");
+const validIdDosen_ = x => /^\d{10,18}$/.test(idDosen_(x));
+function bacaDosen_() {
+  const v = lembar_("Dosen", KOLOM_DOSEN).getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (v[i][0] !== "") out.push({ nip: idDosen_(v[i][0]), nama: String(v[i][1] || ""), homebase: String(v[i][2] || ""), pin: String(v[i][3] || "").trim(), aktif: String(v[i][4]).toUpperCase() !== "FALSE", baris: i + 1 });
+  return out;
+}
+function dosen_(nip) { const n = idDosen_(nip); return validIdDosen_(n) ? bacaDosen_().find(d => d.nip === n) || null : null; }
+/* Dosen sah: NIDN terdaftar dan aktif, dengan PIN pribadi (PIN awal 1234 hanya untuk login pertama dan mengganti PIN) */
+function dosenAuth_(nidn, pin) {
+  const d = dosen_(nidn), p = String(pin || "").trim();
+  return d && d.aktif && p !== PIN_DOSEN && d.pin === p ? d : null;
+}
+/* homebase dosen = nama jurusan atau prodiId; dikembalikan nama jurusannya */
+const jurusanHomebase_ = h => JURUSAN.indexOf(h) >= 0 ? h : jurusanProdi_(h);
+/* pengelola daftar dosen: Kapusbangdik (semua), Ketua Jurusan (jurusannya), Ketua Program Studi (jurusan prodinya) */
+function pengelolaDosen_(q) {
+  if (q.prodiId && checkPin_(q.prodiId, q.pin, q.nip)) return { jurusan: jurusanProdi_(q.prodiId), oleh: "Ketua Program Studi " + q.prodiId };
+  const m = manajemen_(q); if (!m) return null;
+  if (m.role === "kajur") return { jurusan: m.jurusan, oleh: m.jabatan };
+  return m.role === "admin" || m.jabatanKey === "kapusbangdik" ? { jurusan: null, oleh: m.jabatan || "Kapusbangdik" } : null;
+}
+function bacaMk_(sem) {
+  const v = lembar_("MataKuliah", KOLOM_MK).getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (v[i][0] === sem) out.push({ semester: sem, prodiId: String(v[i][1]), kodeMk: String(v[i][2] || ""), namaMk: String(v[i][3] || ""), sks: String(v[i][4] || ""), semesterMk: String(v[i][5] || ""), kelas: String(v[i][6] || ""), nidn: String(v[i][7] || "").split(/[,;\s]+/).map(idDosen_).filter(Boolean), namaDosen: String(v[i][8] || "") });
+  return out;
+}
+function folderRps_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty("RPS_FOLDER_ID");
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* folder terhapus: buat ulang */ } }
+  const f = DriveApp.createFolder("Monev Pembelajaran — Berkas RPS");
+  props.setProperty("RPS_FOLDER_ID", f.getId());
+  return f;
+}
+function subfolder_(induk, nama) { const it = induk.getFoldersByName(nama); return it.hasNext() ? it.next() : induk.createFolder(nama); }
+const json_ = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
+function bacaRps_() {
+  const v = lembar_("RPS", KOLOM_RPS).getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i]; if (!r[0]) continue;
+    out.push({ id: String(r[0]), semester: String(r[1]), prodiId: String(r[2]), kodeMk: String(r[3] || ""), namaMk: String(r[4] || ""), sks: String(r[5] || ""), semesterMk: String(r[6] || ""),
+      nipDosen: idDosen_(r[7]), namaDosen: String(r[8] || ""), dosenTim: String(r[9] || ""), fileId: String(r[10] || ""), fileNama: String(r[11] || ""), fileMime: String(r[12] || ""),
+      versi: Number(r[13]) || 0, diunggahAt: iso_(r[14]), status: String(r[15] || ""), cekDosen: json_(r[16], []), telaah: json_(r[17], null),
+      catatanKajur: json_(r[18], null), catatanPimpinan: json_(r[19], []), riwayat: json_(r[20], []), disetorAt: iso_(r[21]), baris: i + 1 });
+  }
+  return out;
+}
+function tulisRps_(x) {
+  const sh = lembar_("RPS", KOLOM_RPS);
+  const row = [x.id, x.semester, x.prodiId, x.kodeMk, x.namaMk, x.sks, x.semesterMk, x.nipDosen, x.namaDosen, x.dosenTim, x.fileId, x.fileNama, x.fileMime, x.versi, x.diunggahAt, x.status,
+    JSON.stringify(x.cekDosen || []), x.telaah ? JSON.stringify(x.telaah) : "", x.catatanKajur ? JSON.stringify(x.catatanKajur) : "", JSON.stringify(x.catatanPimpinan || []), JSON.stringify((x.riwayat || []).slice(-30)), x.disetorAt || ""];
+  if (x.baris) sh.getRange(x.baris, 1, 1, row.length).setValues([row]);
+  else { sh.appendRow(row); x.baris = sh.getLastRow(); }
+  sh.getRange(x.baris, 8).setNumberFormat("@").setValue(x.nipDosen);
+}
+const kunciMk_ = (kode, nama) => (String(kode || "").trim() || String(nama || "").trim()).toLowerCase().replace(/\s+/g, " ");
+/* Siapa yang boleh melihat satu RPS: dosen pemilik, Ketua Program Studi prodinya, Ketua Jurusan jurusannya, pimpinan */
+function bolehLihatRps_(q, x) {
+  if (q.prodiId === x.prodiId && checkPin_(x.prodiId, q.pin, q.nip)) return true;
+  const m = manajemen_(q);
+  if (m) return m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan;
+  const d = dosenAuth_(q.nip, q.pin);
+  return !!d && d.nip === x.nipDosen;
+}
+const tanpaBaris_ = x => { const y = Object.assign({}, x); delete y.baris; return y; };
+
+function bacaKurikulum_() {
+  const v = lembar_("Kurikulum", KOLOM_KURIKULUM).getDataRange().getValues(), out = [];
+  const tgl = x => x instanceof Date ? Utilities.formatDate(x, "Asia/Makassar", "yyyy-MM-dd") : String(x || "");
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i]; if (!r[0]) continue;
+    out.push({ id: String(r[0]), prodiId: String(r[1]), tahunKurikulum: String(r[2] || ""), sksLulus: String(r[3] || ""), nomorSk: String(r[4] || ""), tanggalSk: tgl(r[5]), pejabatPenetap: String(r[6] || ""),
+      semesterMulai: String(r[7] || ""), workshopMulai: tgl(r[8]), workshopSelesai: tgl(r[9]), berkas: json_(r[10], {}), status: String(r[11] || "berlaku"), diperbarui: iso_(r[12]), oleh: String(r[13] || ""),
+      catatan: json_(r[14], []), riwayat: json_(r[15], []), baris: i + 1 });
+  }
+  return out;
+}
+function tulisKurikulum_(x) {
+  const sh = lembar_("Kurikulum", KOLOM_KURIKULUM);
+  const row = [x.id, x.prodiId, x.tahunKurikulum, x.sksLulus, x.nomorSk, x.tanggalSk, x.pejabatPenetap, x.semesterMulai, x.workshopMulai, x.workshopSelesai, JSON.stringify(x.berkas || {}), x.status, x.diperbarui, x.oleh, JSON.stringify(x.catatan || []), JSON.stringify((x.riwayat || []).slice(-30))];
+  if (!x.baris) { sh.appendRow([x.id]); x.baris = sh.getLastRow(); }
+  const rg = sh.getRange(x.baris, 1, 1, row.length); rg.setNumberFormat("@"); rg.setValues([row]);
+}
+function bolehLihatKurikulum_(q, x) {
+  if (q.prodiId === x.prodiId && checkPin_(x.prodiId, q.pin, q.nip)) return true;
+  const m = manajemen_(q); return !!m && (m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan);
+}
+/* simpan satu berkas unggahan (base64) ke folder Drive; mengembalikan { id, nama, mime, waktu } */
+function simpanBerkas_(f, folder, namaDasar) {
+  const mime = String(f.mime || "");
+  if (MIME_RPS.indexOf(mime) < 0) throw new Error("Berkas harus PDF atau Word (DOCX/DOC)");
+  const bytes = Utilities.base64Decode(String(f.base64));
+  if (bytes.length > MAKS_BERKAS_RPS) throw new Error("Ukuran berkas melebihi 8 MB");
+  const nama = namaDasar + "." + (mime === "application/pdf" ? "pdf" : mime === "application/msword" ? "doc" : "docx");
+  const file = folder.createFile(Utilities.newBlob(bytes, mime, nama));
+  return { id: file.getId(), nama: nama, mime: mime, waktu: new Date().toISOString() };
+}
+
+function getModul_(p) {
+  if (p.action === "dosenList") {
+    const g = pengelolaDosen_(p); if (!g) return { ok: false, error: "Akses ditolak" };
+    const data = bacaDosen_().filter(d => !g.jurusan || jurusanHomebase_(d.homebase) === g.jurusan).map(d => ({ nidn: d.nip, nama: d.nama, homebase: d.homebase, aktif: d.aktif, pinAwal: d.pin === PIN_DOSEN }));
+    return { ok: true, data: data, jurusan: g.jurusan || "" };
+  }
+  if (p.action === "mkList") {
+    if (!valid_(p.semester)) return { ok: false, error: "Semester tidak valid" };
+    const semua = bacaMk_(p.semester);
+    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, data: semua.filter(x => x.prodiId === p.prodiId) };
+    if (p.mode === "dosen") { const d = dosenAuth_(p.nip, p.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" }; return { ok: true, data: semua.filter(x => x.nidn.indexOf(d.nip) >= 0) }; }
+    const m = manajemen_(p); if (!m) return { ok: false, error: "Silakan masuk terlebih dahulu" };
+    return { ok: true, data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan) };
+  }
+  if (p.action === "rpsList") {
+    if (!valid_(p.semester)) return { ok: false, error: "Semester tidak valid" };
+    const semua = bacaRps_().filter(x => x.semester === p.semester);
+    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", data: semua.filter(x => x.prodiId === p.prodiId).map(tanpaBaris_) };
+    if (p.mode === "dosen") {
+      const d = dosenAuth_(p.nip, p.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
+      return { ok: true, peran: "dosen", data: semua.filter(x => x.nipDosen === d.nip).map(tanpaBaris_) };
+    }
+    const m = manajemen_(p); if (!m) return { ok: false, error: "Silakan masuk terlebih dahulu" };
+    return { ok: true, peran: m.role, data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan).map(tanpaBaris_) };
+  }
+  if (p.action === "rpsBerkas") {
+    const x = bacaRps_().find(r => r.id === String(p.id || ""));
+    if (!x || !x.fileId) return { ok: false, error: "Berkas RPS tidak ditemukan" };
+    if (!bolehLihatRps_(p, x)) return { ok: false, error: "Akses ditolak" };
+    const b = DriveApp.getFileById(x.fileId).getBlob();
+    return { ok: true, nama: x.fileNama, mime: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) };
+  }
+  if (p.action === "kurikulumList") {
+    const semua = bacaKurikulum_();
+    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", data: semua.filter(x => x.prodiId === p.prodiId).map(tanpaBaris_) };
+    const m = manajemen_(p); if (!m) return { ok: false, error: "Silakan masuk terlebih dahulu" };
+    return { ok: true, peran: m.role, data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan).map(tanpaBaris_) };
+  }
+  if (p.action === "kurikulumBerkas") {
+    const x = bacaKurikulum_().find(r => r.id === String(p.id || "")), f = x && x.berkas[p.jenis];
+    if (!f || !f.id) return { ok: false, error: "Berkas tidak ditemukan" };
+    if (!bolehLihatKurikulum_(p, x)) return { ok: false, error: "Akses ditolak" };
+    const b = DriveApp.getFileById(f.id).getBlob();
+    return { ok: true, nama: f.nama, mime: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) };
+  }
+  return null;
+}
+
+function postModul_(b) {
+  if (b.action === "dosenSimpan") {
+    /* data: satu atau banyak { nidn, nama, homebase (nama jurusan atau prodiId), aktif } */
+    const g = pengelolaDosen_(b); if (!g) return { ok: false, error: "Pendaftaran dosen hanya oleh Kapusbangdik, Ketua Jurusan, atau Ketua Program Studi" };
+    const ids = PRODI.map(x => x[0]), list = Array.isArray(b.data) ? b.data : [b.data || {}];
+    const sh = lembar_("Dosen", KOLOM_DOSEN), ada = bacaDosen_(), now = new Date().toISOString();
+    let baru = 0, ubah = 0; const tolak = [];
+    list.slice(0, 600).forEach(d => {
+      const nip = idDosen_(d.nidn || d.nip), nama = String(d.nama || "").trim().slice(0, 150);
+      const hb = String(d.homebase || g.jurusan || "").trim();
+      if (!validIdDosen_(nip)) { tolak.push((d.nidn || d.nama || "?") + ": NIDN harus 10–18 digit angka"); return; }
+      if (nama.length < 3) { tolak.push(nip + ": nama wajib diisi"); return; }
+      if (JURUSAN.indexOf(hb) < 0 && ids.indexOf(hb) < 0) { tolak.push(nip + ": homebase harus nama jurusan atau program studi yang dikenal"); return; }
+      if (g.jurusan && jurusanHomebase_(hb) !== g.jurusan) { tolak.push(nip + ": homebase di luar jurusan Anda"); return; }
+      const lama = ada.find(x => x.nip === nip);
+      if (lama && g.jurusan && jurusanHomebase_(lama.homebase) !== g.jurusan) { tolak.push(nip + ": sudah terdaftar pada jurusan lain; hubungi Pusbangdik"); return; }
+      const aktif = d.aktif === false ? false : true;
+      if (lama) { sh.getRange(lama.baris, 2, 1, 2).setValues([[nama, hb]]); sh.getRange(lama.baris, 5, 1, 3).setValues([[aktif, g.oleh, now]]); ubah++; }
+      else { sh.appendRow(["", nama, hb, "", aktif, g.oleh, now]); const r = sh.getLastRow(); sh.getRange(r, 1).setNumberFormat("@").setValue(nip); sh.getRange(r, 4).setNumberFormat("@").setValue(PIN_DOSEN); ada.push({ nip: nip, homebase: hb, baris: r }); baru++; }
+    });
+    log_("dosen-simpan", "", "", baru + " baru, " + ubah + " diubah, " + tolak.length + " ditolak");
+    return { ok: true, baru: baru, ubah: ubah, tolak: tolak };
+  }
+  if (b.action === "dosenResetPin") {
+    const d = dosen_(b.nidn); if (!d) return { ok: false, error: "Dosen tidak ditemukan" };
+    const g = pengelolaDosen_(b);
+    if (!g || (g.jurusan && jurusanHomebase_(d.homebase) !== g.jurusan)) return { ok: false, error: "Akses ditolak" };
+    lembar_("Dosen", KOLOM_DOSEN).getRange(d.baris, 4).setNumberFormat("@").setValue(PIN_DOSEN);
+    log_("dosen-reset-pin", "", d.homebase, "");
+    return { ok: true };
+  }
+  if (b.action === "mkImpor") {
+    /* Kapusbangdik: ganti daftar mata kuliah berjalan satu semester (seluruhnya, atau hanya program studi yang ada di data) */
+    if (!kapusbangdik_(b)) return { ok: false, error: "Impor mata kuliah hanya oleh Kapusbangdik" };
+    if (!valid_(b.semester)) return { ok: false, error: "Semester tidak valid" };
+    const ids = PRODI.map(x => x[0]), data = (Array.isArray(b.data) ? b.data : []).filter(x => ids.indexOf(x.prodiId) >= 0 && String(x.namaMk || "").trim());
+    if (!data.length) return { ok: false, error: "Tidak ada baris mata kuliah yang valid" };
+    const prodiBaru = {}; data.forEach(x => prodiBaru[x.prodiId] = 1);
+    const sh = lembar_("MataKuliah", KOLOM_MK), v = sh.getDataRange().getValues();
+    const sisa = v.slice(1).filter(r => r[0] && !(r[0] === b.semester && (b.semuaProdi || prodiBaru[r[1]])));
+    const now = new Date().toISOString();
+    const baru = sisa.concat(data.map(x => [b.semester, x.prodiId, String(x.kodeMk || ""), String(x.namaMk).trim(), String(x.sks || ""), String(x.semesterMk || ""), String(x.kelas || ""), (x.nidn || []).map(idDosen_).join(","), String(x.namaDosen || ""), now]));
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, KOLOM_MK.length).clearContent();
+    if (baru.length) { const r = sh.getRange(2, 1, baru.length, KOLOM_MK.length); r.setNumberFormat("@"); r.setValues(baru); }
+    log_("mk-impor", b.semester, "", data.length + " mata kuliah, " + Object.keys(prodiBaru).length + " program studi");
+    return { ok: true, n: data.length };
+  }
+  if (b.action === "rpsUnggah") {
+    const d = dosenAuth_(b.nip, b.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
+    if (!valid_(b.semester) || SEMESTER_TERKUNCI.indexOf(b.semester) >= 0) return { ok: false, error: "Semester sudah ditutup; RPS tidak dapat diunggah" };
+    if (PRODI.map(x => x[0]).indexOf(b.prodiId) < 0) return { ok: false, error: "Program studi tidak dikenal" };
+    const namaMk = String(b.namaMk || "").trim().slice(0, 200), kodeMk = String(b.kodeMk || "").trim().slice(0, 30);
+    if (namaMk.length < 3) return { ok: false, error: "Nama mata kuliah wajib diisi" };
+    const semua = bacaRps_(), k = kunciMk_(kodeMk, namaMk);
+    let x = b.id ? semua.find(r => r.id === String(b.id)) : null;
+    if (b.id && !x) return { ok: false, error: "Data RPS tidak ditemukan" };
+    if (x && x.nipDosen !== d.nip) return { ok: false, error: "RPS ini diunggah oleh dosen lain" };
+    const kembar = semua.find(r => r !== x && r.semester === b.semester && r.prodiId === b.prodiId && kunciMk_(r.kodeMk, r.namaMk) === k);
+    if (kembar) return { ok: false, error: "RPS mata kuliah ini untuk program studi tersebut sudah diunggah oleh " + kembar.namaDosen + ". Satu mata kuliah cukup satu RPS (diunggah dosen koordinator)." };
+    const now = new Date().toISOString();
+    if (!x) x = { id: "R" + Utilities.formatDate(new Date(), "Asia/Makassar", "yyMMddHHmmss") + Math.floor(Math.random() * 900 + 100), semester: b.semester, prodiId: b.prodiId, nipDosen: d.nip, versi: 0, riwayat: [], catatanPimpinan: [], fileId: "" };
+    Object.assign(x, { kodeMk: kodeMk, namaMk: namaMk, sks: String(b.sks || "").slice(0, 10), semesterMk: String(b.semesterMk || "").slice(0, 10), namaDosen: d.nama, dosenTim: String(b.dosenTim || "").slice(0, 500),
+      cekDosen: (Array.isArray(b.cekDosen) ? b.cekDosen : []).slice(0, JUMLAH_KOMPONEN_RPS).map(v => !!v) });
+    const f = b.file;
+    if (f && f.base64) {
+      const mime = String(f.mime || "");
+      if (MIME_RPS.indexOf(mime) < 0) return { ok: false, error: "Berkas RPS harus PDF atau Word (DOCX/DOC)" };
+      const bytes = Utilities.base64Decode(String(f.base64));
+      if (bytes.length > MAKS_BERKAS_RPS) return { ok: false, error: "Ukuran berkas melebihi 8 MB" };
+      const ext = mime === "application/pdf" ? "pdf" : mime === "application/msword" ? "doc" : "docx";
+      x.versi += 1;
+      const nama = [b.semester, b.prodiId, (kodeMk || namaMk).replace(/[^\w.-]+/g, "_").slice(0, 60), "v" + x.versi].join("_") + "." + ext;
+      const fol = subfolder_(subfolder_(folderRps_(), b.semester), b.prodiId);
+      const file = fol.createFile(Utilities.newBlob(bytes, mime, nama));
+      Object.assign(x, { fileId: file.getId(), fileNama: nama, fileMime: mime, diunggahAt: now });
+      if (!x.disetorAt) x.disetorAt = now; // tanggal penyetoran pertama; tidak berubah saat revisi
+      x.riwayat.push({ aksi: "unggah", versi: x.versi, oleh: d.nama, waktu: now });
+    } else if (!x.fileId) return { ok: false, error: "Pilih berkas RPS (PDF/DOCX) untuk diunggah" };
+    else x.riwayat.push({ aksi: "ubah data", versi: x.versi, oleh: d.nama, waktu: now });
+    x.status = "diajukan";
+    tulisRps_(x);
+    log_("rps-unggah", b.semester, b.prodiId, x.id + " v" + x.versi);
+    return { ok: true, data: tanpaBaris_(x) };
+  }
+  if (b.action === "rpsHapus") {
+    const d = dosenAuth_(b.nip, b.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
+    const x = bacaRps_().find(r => r.id === String(b.id || ""));
+    if (!x || x.nipDosen !== d.nip) return { ok: false, error: "Data RPS tidak ditemukan" };
+    if (x.status === "disetujui") return { ok: false, error: "RPS yang sudah disetujui tidak dapat dihapus" };
+    lembar_("RPS", KOLOM_RPS).deleteRow(x.baris);
+    log_("rps-hapus", x.semester, x.prodiId, x.id + " (berkas tetap tersimpan di Drive)");
+    return { ok: true };
+  }
+  if (b.action === "rpsTelaah") {
+    const x = bacaRps_().find(r => r.id === String(b.id || ""));
+    if (!x) return { ok: false, error: "Data RPS tidak ditemukan" };
+    const admin = isAdmin_(b.key);
+    if (!admin && !(b.prodiId === x.prodiId && checkPin_(x.prodiId, b.pin, b.nip))) return { ok: false, error: "Telaah RPS hanya oleh Ketua Program Studi " + x.prodiId };
+    if (["disetujui", "revisi"].indexOf(b.keputusan) < 0) return { ok: false, error: "Keputusan tidak valid" };
+    const cek = (Array.isArray(b.cek) ? b.cek : []).slice(0, JUMLAH_KOMPONEN_RPS).map(v => !!v);
+    if (cek.length !== JUMLAH_KOMPONEN_RPS) return { ok: false, error: "Lengkapi seluruh komponen telaah" };
+    const catatan = String(b.catatan || "").trim().slice(0, 5000);
+    /* kesesuaian dengan Template RPS OBE institusi */
+    if (["sesuai", "sebagian", "tidak"].indexOf(b.template) < 0) return { ok: false, error: "Pilih penilaian kesesuaian dengan Template RPS OBE" };
+    if (b.keputusan === "revisi" && catatan.length < 5) return { ok: false, error: "Tuliskan catatan perbaikan untuk dosen" };
+    const k = admin ? null : kaprodiAktif_(x.prodiId), now = new Date().toISOString();
+    x.telaah = { template: b.template, cek: cek, skor: Math.round(cek.filter(Boolean).length / cek.length * 1000) / 10, keputusan: b.keputusan, catatan: catatan, oleh: k ? k.nama : "Admin", jabatan: admin ? "Admin" : "Ketua Program Studi", waktu: now, versi: x.versi };
+    x.status = b.keputusan;
+    x.riwayat.push({ aksi: b.keputusan === "disetujui" ? "disetujui" : "perlu revisi", versi: x.versi, oleh: x.telaah.oleh, waktu: now });
+    tulisRps_(x);
+    log_("rps-telaah", x.semester, x.prodiId, x.id + " " + b.keputusan);
+    return { ok: true, data: tanpaBaris_(x) };
+  }
+  if (b.action === "rpsCatatan") {
+    const m = manajemen_(b); if (!m) return { ok: false, error: "Akses Ketua Jurusan atau pimpinan diperlukan" };
+    const x = bacaRps_().find(r => r.id === String(b.id || ""));
+    if (!x) return { ok: false, error: "Data RPS tidak ditemukan" };
+    const now = new Date().toISOString(), teks = String(b.catatan || "").trim().slice(0, 5000);
+    if (m.role === "kajur") {
+      if (jurusanProdi_(x.prodiId) !== m.jurusan) return { ok: false, error: "Program studi di luar jurusan Anda" };
+      x.catatanKajur = teks ? { catatan: teks, oleh: m.nama || "", jabatan: m.jabatan, waktu: now } : null;
+    } else {
+      x.catatanPimpinan = (x.catatanPimpinan || []).filter(e => e.jabatanKey !== m.jabatanKey);
+      if (teks) x.catatanPimpinan.push({ jabatanKey: m.jabatanKey, jabatan: m.jabatan, oleh: m.nama || "", catatan: teks, waktu: now });
+    }
+    tulisRps_(x);
+    log_("rps-catatan", x.semester, x.prodiId, x.id + " " + m.jabatan);
+    return { ok: true, data: tanpaBaris_(x) };
+  }
+  if (b.action === "kurikulumSimpan") {
+    /* Ketua Program Studi: data kurikulum + unggahan SK, dokumen kurikulum, dan laporan workshop */
+    if (!valid_(b.prodiId) || !checkPin_(b.prodiId, b.pin, b.nip)) return { ok: false, error: "NIP/PIN tidak valid atau masa jabatan telah berakhir" };
+    const d = b.data || {}, semua = bacaKurikulum_();
+    let x = d.id ? semua.find(r => r.id === String(d.id)) : null;
+    if (d.id && (!x || x.prodiId !== b.prodiId)) return { ok: false, error: "Data kurikulum tidak ditemukan" };
+    const tahun = String(d.tahunKurikulum || "").trim(), sks = Number(d.sksLulus);
+    if (!/^\d{4}$/.test(tahun)) return { ok: false, error: "Tahun kurikulum harus 4 digit (mis. 2025)" };
+    if (!(sks > 0 && sks <= 300)) return { ok: false, error: "Jumlah sks lulus tidak valid" };
+    if (String(d.nomorSk || "").trim().length < 3) return { ok: false, error: "Nomor SK penetapan wajib diisi" };
+    if (String(d.pejabatPenetap || "").trim().length < 3) return { ok: false, error: "Nama pejabat yang menetapkan wajib diisi" };
+    if (!String(d.semesterMulai || "").trim()) return { ok: false, error: "Semester mulai digunakan wajib diisi" };
+    const tg = t => /^\d{4}-\d{2}-\d{2}$/.test(String(t || "")) ? String(t) : "";
+    if (tg(d.workshopMulai) && tg(d.workshopSelesai) && tg(d.workshopSelesai) < tg(d.workshopMulai)) return { ok: false, error: "Tanggal selesai workshop tidak boleh sebelum tanggal mulai" };
+    const k = kaprodiAktif_(b.prodiId), now = new Date().toISOString();
+    if (!x) {
+      if (semua.some(r => r.prodiId === b.prodiId && r.tahunKurikulum === tahun)) return { ok: false, error: "Kurikulum " + tahun + " sudah ada; ubah data yang sudah ada" };
+      x = { id: "K" + Utilities.formatDate(new Date(), "Asia/Makassar", "yyMMddHHmmss") + Math.floor(Math.random() * 90 + 10), prodiId: b.prodiId, berkas: {}, catatan: [], riwayat: [], status: "berlaku" };
+    }
+    Object.assign(x, { tahunKurikulum: tahun, sksLulus: String(sks), nomorSk: String(d.nomorSk).trim().slice(0, 200), tanggalSk: tg(d.tanggalSk), pejabatPenetap: String(d.pejabatPenetap).trim().slice(0, 200),
+      semesterMulai: String(d.semesterMulai).trim().slice(0, 60), workshopMulai: tg(d.workshopMulai), workshopSelesai: tg(d.workshopSelesai), diperbarui: now, oleh: k ? k.nama : "" });
+    const fol = subfolder_(subfolder_(subfolder_(folderRps_(), "Kurikulum"), b.prodiId), tahun);
+    try {
+      Object.keys(JENIS_BERKAS_KURIKULUM).forEach(j => {
+        const f = (b.berkas || {})[j]; if (!f || !f.base64) return;
+        x.berkas[j] = simpanBerkas_(f, fol, [b.prodiId, "kurikulum", tahun, j, Utilities.formatDate(new Date(), "Asia/Makassar", "yyyyMMdd-HHmm")].join("_"));
+        x.riwayat.push({ aksi: "unggah " + JENIS_BERKAS_KURIKULUM[j], oleh: x.oleh, waktu: now });
+      });
+    } catch (err) { return { ok: false, error: err.message }; }
+    if (d.berlaku) semua.filter(r => r.prodiId === b.prodiId && r.id !== x.id && r.status === "berlaku").forEach(r => { r.status = "tidak berlaku"; tulisKurikulum_(r); });
+    if (d.berlaku) x.status = "berlaku";
+    x.riwayat.push({ aksi: "simpan data", oleh: x.oleh, waktu: now });
+    tulisKurikulum_(x);
+    log_("kurikulum-simpan", tahun, b.prodiId, x.id);
+    return { ok: true, data: tanpaBaris_(x) };
+  }
+  if (b.action === "kurikulumCatatan") {
+    const m = manajemen_(b); if (!m) return { ok: false, error: "Akses Ketua Jurusan atau pimpinan diperlukan" };
+    const x = bacaKurikulum_().find(r => r.id === String(b.id || ""));
+    if (!x) return { ok: false, error: "Data kurikulum tidak ditemukan" };
+    if (m.role === "kajur" && jurusanProdi_(x.prodiId) !== m.jurusan) return { ok: false, error: "Program studi di luar jurusan Anda" };
+    const teks = String(b.catatan || "").trim().slice(0, 5000);
+    x.catatan = (x.catatan || []).filter(e => e.jabatanKey !== (m.jabatanKey || m.akun));
+    if (teks) x.catatan.push({ jabatanKey: m.jabatanKey || m.akun, jabatan: m.jabatan, oleh: m.nama || "", catatan: teks, waktu: new Date().toISOString() });
+    tulisKurikulum_(x);
+    log_("kurikulum-catatan", x.tahunKurikulum, x.prodiId, m.jabatan);
+    return { ok: true, data: tanpaBaris_(x) };
+  }
+  return null;
+}
+
 /* ---------------- kontrol catatan (helper) ---------------- */
 function perbaikiHeaderKontrol() {
   const ss = SpreadsheetApp.getActive();
@@ -340,7 +700,14 @@ function doGet(e) {
     if (p.action === "auth") {
       if (p.key) return isAdmin_(p.key) ? out_({ ok: true, role: "pimpinan" }) : out_({ ok: false, error: "Kunci akses salah" });
       const who = siapa_(p.nip);
-      if (!who) return out_({ ok: false, error: "NIP tidak terdaftar sebagai pejabat yang sedang menjabat" });
+      if (!who) {
+        /* dosen: NIDN + PIN (PIN awal 1234 wajib diganti) */
+        const d = dosen_(p.nip);
+        if (!d) return out_({ ok: false, error: /^\d{18}$/.test(idDosen_(p.nip)) ? "NIP tidak terdaftar sebagai pejabat yang sedang menjabat" : "NIDN belum terdaftar sebagai dosen. Hubungi Ketua Program Studi atau Pusbangdik." });
+        if (!d.aktif) return out_({ ok: false, error: "Akun dosen tidak aktif" });
+        if (d.pin !== String(p.pin || "").trim()) return out_({ ok: false, error: "PIN salah" });
+        return out_({ ok: true, role: "dosen", akun: "dosen:" + d.nip, nama: d.nama, homebase: d.homebase, jurusan: jurusanHomebase_(d.homebase), jabatan: "Dosen", wajibGantiPin: d.pin === PIN_DOSEN });
+      }
       return pinOk_(who.akun, p.pin) ? out_(Object.assign({ ok: true, wajibGantiPin: String(p.pin).trim() === PIN_STANDAR }, who)) : out_({ ok: false, error: "PIN salah" });
     }
     if (p.action === "pejabat") {
@@ -398,6 +765,7 @@ function doGet(e) {
       const data = semua.map(x => Object.assign({}, x, { berlaku: berlaku_(x), baca: baca[x.id] || [] }));
       return out_({ ok: true, role: m.role, bolehUbah: m.role === "admin" || m.jabatanKey === "kapusbangdik", data: data });
     }
+    const gm = getModul_(p); if (gm) return out_(gm);
     /* Aksi di bawah ini membutuhkan semester. Aksi di luar daftar itu dikenali lebih dulu sebagai aksi tidak
      * dikenal, agar klien versi baru yang memanggil aksi yang belum ada di server (Code.gs belum ditempel ulang
      * dan dibuat Versi baru) tidak menerima pesan menyesatkan "Semester tidak valid". */
@@ -453,7 +821,17 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents || "{}");
     if (b.action === "gantiPin") {
       const who = siapa_(b.nip);
-      if (!who || !pinOk_(who.akun, b.pin)) return out_({ ok: false, error: "NIP/PIN lama tidak valid" });
+      if (!who) {
+        const d = dosen_(b.nip);
+        if (!d || !d.aktif || d.pin !== String(b.pin || "").trim()) return out_({ ok: false, error: "NIDN/PIN lama tidak valid" });
+        const pb = String(b.pinBaru || "").trim();
+        if (!/^\d{4,6}$/.test(pb)) return out_({ ok: false, error: "PIN baru harus 4 s.d. 6 digit angka" });
+        if (pb === PIN_DOSEN || pb === PIN_STANDAR || /^(\d)\1+$/.test(pb) || "0123456789".indexOf(pb) >= 0 || "9876543210".indexOf(pb) >= 0) return out_({ ok: false, error: "PIN baru terlalu mudah ditebak" });
+        lembar_("Dosen", KOLOM_DOSEN).getRange(d.baris, 4).setNumberFormat("@").setValue(pb);
+        log_("ganti-pin", "", "dosen", "");
+        return out_({ ok: true });
+      }
+      if (!pinOk_(who.akun, b.pin)) return out_({ ok: false, error: "NIP/PIN lama tidak valid" });
       const baru = String(b.pinBaru || "").trim();
       if (!/^\d{6}$/.test(baru)) return out_({ ok: false, error: "PIN baru harus 6 digit angka" });
       if (baru === PIN_STANDAR || /^(\d)\1{5}$/.test(baru) || "0123456789".indexOf(baru) >= 0 || "9876543210".indexOf(baru) >= 0) return out_({ ok: false, error: "PIN baru terlalu mudah ditebak" });
@@ -591,6 +969,7 @@ function doPost(e) {
       log_("pengumuman-baca", "", b.prodiId, x.id);
       return out_({ ok: true, waktu: now });
     }
+    const pm = postModul_(b); if (pm) return out_(pm);
     if (!valid_(b.semester) || !valid_(b.prodiId)) return out_({ ok: false, error: "Parameter tidak valid" });
     const sh = SpreadsheetApp.getActive().getSheetByName("Isian");
     if (b.action === "save") {

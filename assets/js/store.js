@@ -118,10 +118,11 @@
       if (this.loadedSemesters[sem] && !force) return;
       /* Semester arsip: hasil perbaikan yang sudah disetujui ditampilkan juga kepada pengunjung tanpa login dan kepada
        * program studi lain (tanpa NIP dan catatan). Tanpa ini, dashboard kembali ke arsip lama begitu sesi login berakhir. */
-      if ((this.semester(sem) || {}).status === "arsip" && (!ses || ses.role === "prodi")) {
+      if ((this.semester(sem) || {}).status === "arsip" && (!ses || ses.role === "prodi" || ses.role === "dosen")) {
         try { const jp = await Api.get({ action: "publik", semester: sem }); this.server[sem] = this.server[sem] || {}; Object.assign(this.server[sem], jp.data || {}); } catch (e) { /* server lama: tetap memakai arsip */ }
       }
-      if (!ses) { this.loadedSemesters[sem] = true; return; }
+      /* dosen tidak memiliki akses isian program studi: dashboard memakai data publik saja */
+      if (!ses || ses.role === "dosen") { this.loadedSemesters[sem] = true; return; }
       const params = ses.role === "pimpinan" || ses.role === "kajur"
         ? Object.assign({ action: "list", semester: sem }, Api.auth(ses))
         : { action: "get", semester: sem, prodiId: ses.prodiId, nip: ses.nip, pin: ses.pin };

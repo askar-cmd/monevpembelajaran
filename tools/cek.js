@@ -61,7 +61,7 @@ let pw = null; try { pw = require("playwright"); } catch (e) { /* tidak tersedia
   const err = []; pg.on("pageerror", e => err.push(e.message));
   /* blokir server agar uji tidak menyentuh data sungguhan */
   await pg.route("https://script.google.com/**", r => r.abort());
-  const rute = ["#/dasbor", "#/prodi/d3-tlm", "#/isi", "#/laporan", "#/pejabat", "#/panduan"];
+  const rute = ["#/dasbor", "#/prodi/d3-tlm", "#/isi", "#/laporan", "#/pejabat", "#/panduan", "#/rps", "#/kurikulum"];
   for (const r of rute) {
     const n = err.length;
     await pg.goto("file://" + path.join(ROOT, "index.html") + r); await pg.waitForTimeout(1200);
