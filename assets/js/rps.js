@@ -61,9 +61,13 @@
   function bacaBerkas(file) {
     return new Promise((ok, gagal) => {
       if (!file) return ok(null);
-      const mime = file.type || (/\.docx$/i.test(file.name) ? MIME_OK[1] : /\.doc$/i.test(file.name) ? MIME_OK[2] : /\.pdf$/i.test(file.name) ? MIME_OK[0] : "");
-      if (MIME_OK.indexOf(mime) < 0) return gagal(new Error("Berkas harus PDF atau Word (DOCX/DOC)."));
-      if (file.size > 8 * 1024 * 1024) return gagal(new Error("Ukuran berkas melebihi 8 MB. Kompres PDF terlebih dahulu."));
+      /* Sebagian peramban/sistem operasi memberi MIME kosong atau "application/octet-stream" untuk DOCX/DOC,
+       * sehingga jenis berkas ditentukan dari ekstensi bila MIME bawaan tidak dikenali. */
+      const mimeEkst = /\.docx$/i.test(file.name) ? MIME_OK[1] : /\.doc$/i.test(file.name) ? MIME_OK[2] : /\.pdf$/i.test(file.name) ? MIME_OK[0] : "";
+      const mime = MIME_OK.indexOf(file.type) >= 0 ? file.type : mimeEkst;
+      if (MIME_OK.indexOf(mime) < 0) return gagal(new Error(`Berkas "${file.name}" bukan PDF atau Word (DOCX/DOC).`));
+      if (!file.size) return gagal(new Error(`Berkas "${file.name}" kosong (0 byte). Pilih berkas yang benar.`));
+      if (file.size > 8 * 1024 * 1024) return gagal(new Error(`Berkas "${file.name}" berukuran ${(file.size / 1048576).toFixed(1).replace(".", ",")} MB, melebihi batas 8 MB. Kompres PDF terlebih dahulu.`));
       const r = new FileReader();
       r.onload = () => ok({ nama: file.name, mime, base64: String(r.result).split(",")[1] });
       r.onerror = () => gagal(new Error("Berkas tidak dapat dibaca."));
@@ -123,10 +127,16 @@
       if (ses.role === "prodi") return await viewKaprodi(body);
       return await viewMonitor(body);
     } catch (e) {
-      const lama = /tidak dikenal|Semester tidak valid/i.test(e.message);
-      body.innerHTML = `<div class="card empty">${lama ? "<b>Fitur Monev RPS belum aktif di server.</b><br>Tempel ulang <code>apps-script/Code.gs</code> ke Apps Script, jalankan <code>izinkanDrive</code> sekali, lalu Terapkan → Kelola deployment → Versi baru." : "Gagal memuat data: " + esc(e.message)}</div>`;
+      /* tab tetap ditampilkan agar pengguna dapat berpindah ke tab lain walaupun satu tab gagal dimuat */
+      const tabs = $("#rTabs", body);
+      body.innerHTML = (tabs ? tabs.outerHTML : "") + gagalHtml(e);
+      if (tabs) bindTabs(view);
     }
   }
+  /* "Aksi ... tidak dikenal server" (Code.gs versi lama) atau "Semester tidak valid" (server sebelum perbaikan pesan) */
+  const serverLama = e => /tidak dikenal server|^Aksi tidak dikenal|Semester tidak valid/i.test(e.message);
+  const gagalHtml = e => `<div class="card empty">${serverLama(e) ? "<b>Fitur Monev RPS belum aktif di server.</b><br>Tempel ulang <code>apps-script/Code.gs</code> ke Apps Script, jalankan <code>izinkanDrive</code> sekali, lalu Terapkan → Kelola deployment → Versi baru." : "<b>Gagal memuat data.</b><br>" + esc(e.message)}</div>`;
+  const isiTab = (el, fn) => fn(el).catch(e => { el.innerHTML = gagalHtml(e); });
   function bindSem(rerender) { const s = $("#rSem"); if (s) s.onchange = () => { st.sem = s.value; rerender(); }; }
   const tabsHtml = (labels) => `<div class="tabs no-print" id="rTabs">${labels.map((t, i) => `<button data-t="${i}" class="${i === st.tab ? "on" : ""}">${t}</button>`).join("")}</div>`;
   function bindTabs(rerender) { document.querySelectorAll("#rTabs button").forEach(b => b.onclick = () => { st.tab = +b.dataset.t; rerender(); }); }
@@ -184,15 +194,18 @@
         <div style="display:grid;gap:4px;margin-top:8px">${KOMPONEN.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${cek[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < WAJIB ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div></details>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn ghost" id="uX">Batal</button><button class="btn" id="uGo">${x ? "Simpan dan ajukan telaah" : "Unggah dan ajukan telaah"}</button></div>`);
     $("#uX", bg).onclick = () => bg.remove();
+    const salahIsi = (sel, m) => { const el = $(sel, bg); if (el) { el.setAttribute("aria-invalid", "true"); el.focus(); el.addEventListener("input", () => el.removeAttribute("aria-invalid"), { once: true }); el.addEventListener("change", () => el.removeAttribute("aria-invalid"), { once: true }); } toast(m, 5000); };
     $("#uGo", bg).onclick = async () => {
       const go = $("#uGo", bg);
+      if (go.disabled) return;
+      if ($("#uNama", bg).value.trim().length < 3) return salahIsi("#uNama", "Nama mata kuliah wajib diisi (minimal 3 huruf).");
+      if (!x && !$("#uFile", bg).files[0]) return salahIsi("#uFile", "Pilih berkas RPS terlebih dahulu.");
+      go.disabled = true;
       try {
         const file = await bacaBerkas($("#uFile", bg).files[0]);
-        if (!x && !file) return toast("Pilih berkas RPS terlebih dahulu.");
         const data = { action: "rpsUnggah", semester: st.sem, id: x ? x.id : "", prodiId: x ? x.prodiId : $("#uProdi", bg).value, kodeMk: $("#uKode", bg).value.trim(), namaMk: $("#uNama", bg).value.trim(),
           sks: $("#uSks", bg).value.trim(), semesterMk: $("#uSmt", bg).value.trim(), dosenTim: $("#uTim", bg).value.trim(), cekDosen: KOMPONEN.map((k, i) => $(`[data-c="${i}"]`, bg).checked), file };
-        if (data.namaMk.length < 3) return toast("Nama mata kuliah wajib diisi.");
-        go.disabled = true; go.textContent = file ? "Mengunggah…" : "Menyimpan…";
+        go.textContent = file ? "Mengunggah…" : "Menyimpan…";
         await kirim(data); bg.remove(); toast("RPS tersimpan dan diajukan untuk ditelaah Ketua Program Studi.", 4500); selesai();
       } catch (e) { go.disabled = false; go.textContent = "Coba lagi"; toast(e.message, 6000); }
     };
@@ -215,7 +228,7 @@
     const ses = Session.get();
     const tabs = ["Telaah RPS", "Daftar dosen"];
     if (st.tab >= tabs.length) st.tab = 0;
-    if (st.tab === 1) { body.innerHTML = tabsHtml(tabs) + `<div id="rIsi"></div>`; bindTabs(view); return viewDosenList($("#rIsi")); }
+    if (st.tab === 1) { body.innerHTML = tabsHtml(tabs) + `<div id="rIsi"></div>`; bindTabs(view); return isiTab($("#rIsi"), viewDosenList); }
     const [rps, mk] = await Promise.all([ambil("rpsList"), ambil("mkList").catch(() => [])]);
     const rows = cakupan(mk, rps), s = ringkas(rows);
     body.innerHTML = tabsHtml(tabs) + `<div class="filters">${semPilih()}</div>
@@ -292,8 +305,8 @@
     const ses = Session.get(), kb = isKapusbangdik(ses);
     const tabs = ["Rekap program studi", "Daftar RPS", "Daftar dosen"].concat(kb ? ["Mata kuliah (SIAKAD)"] : []);
     if (st.tab >= tabs.length) st.tab = 0;
-    if (st.tab === 2) { body.innerHTML = tabsHtml(tabs) + `<div id="rIsi"></div>`; bindTabs(view); return viewDosenList($("#rIsi")); }
-    if (st.tab === 3) { body.innerHTML = tabsHtml(tabs) + `<div class="filters">${semPilih()}</div><div id="rIsi"></div>`; bindTabs(view); bindSem(view); return viewMk($("#rIsi")); }
+    if (st.tab === 2) { body.innerHTML = tabsHtml(tabs) + `<div id="rIsi"></div>`; bindTabs(view); return isiTab($("#rIsi"), viewDosenList); }
+    if (st.tab === 3) { body.innerHTML = tabsHtml(tabs) + `<div class="filters">${semPilih()}</div><div id="rIsi"></div>`; bindTabs(view); bindSem(view); return isiTab($("#rIsi"), viewMk); }
     const [rps, mk] = await Promise.all([ambil("rpsList"), ambil("mkList").catch(() => [])]);
     const jurKunci = ses.role === "kajur" ? ses.jurusan : "";
     const prodi = C.prodi.filter(p => !jurKunci || p.jurusan === jurKunci);

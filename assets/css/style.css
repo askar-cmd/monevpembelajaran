@@ -138,6 +138,8 @@ main{padding:18px 0 48px}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
 input:focus,select,textarea:focus{outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--kmk);box-shadow:0 0 0 3px var(--kmk-100)}
+/* isian yang ditolak validasi formulir (Monev RPS dan Monev Kurikulum) */
+[aria-invalid="true"],[aria-invalid="true"]:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-50)}
 ::placeholder{color:var(--ink-3);opacity:1}
 select{min-width:160px}
 textarea{min-height:64px;resize:vertical}

@@ -38,10 +38,21 @@
           : "Server tidak dapat dihubungi. Periksa koneksi internet, lalu coba lagi.");
       }
     },
+    /* Apps Script yang belum diterapkan, aksesnya bukan "Siapa saja", atau sedang galat mengembalikan halaman HTML,
+     * bukan JSON. Tanpa penanganan ini pengguna hanya melihat pesan teknis "Unexpected token '<'". */
+    async _json(r) {
+      const t = await r.text();
+      try { return JSON.parse(t); }
+      catch (e) {
+        throw new Error(r.ok
+          ? "Server belum aktif atau belum dapat diakses (jawaban server bukan data). Pastikan deployment Apps Script berstatus aktif dengan akses \"Siapa saja\", lalu coba lagi beberapa saat lagi."
+          : "Server sedang bermasalah (kode " + r.status + "). Coba lagi beberapa saat lagi.");
+      }
+    },
     async get(params) {
       const url = C.apiUrl + "?" + new URLSearchParams(params).toString();
       const r = await this._fetch(url, { method: "GET", redirect: "follow" });
-      const j = await r.json();
+      const j = await this._json(r);
       if (!j.ok) throw new Error(j.error || "Gagal memuat data dari server");
       return j;
     },
@@ -49,7 +60,7 @@
       // text/plain menghindari preflight CORS pada Apps Script
       const r = await this._fetch(C.apiUrl, { method: "POST", redirect: "follow",
         headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
-      const j = await r.json();
+      const j = await this._json(r);
       if (!j.ok) throw new Error(j.error || "Gagal menyimpan ke server");
       return j;
     }
