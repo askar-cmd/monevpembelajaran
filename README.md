@@ -150,8 +150,9 @@ Agar evaluasi lebih akuntabel, format Genap 2025/2026 dikembangkan sebagai berik
 
 ## 7b. Pedoman dan Formulir (Desember 2026)
 
-- Menu **Pedoman dan Formulir** (`assets/js/dokumen.js`, rute `#/dokumen`): semua pengguna yang sudah masuk (dosen, Ketua Program Studi, Ketua Jurusan, pimpinan) melihat dan mengunduh dokumen acuan per kategori (Pedoman, Formulir, Lainnya).
+- Menu **Pedoman dan Formulir** (`assets/js/dokumen.js`, rute `#/dokumen`): semua pengguna yang sudah masuk (dosen, Ketua Program Studi, Ketua Jurusan, pimpinan) melihat dan mengunduh dokumen acuan per kategori.
 - Hanya **Kapusbangdik** (atau kunci admin) yang dapat menambah, mengubah, menyembunyikan, mengurutkan, dan menghapus dokumen; hak ini diperiksa di server (`postDokumen_` di `Code.gs`).
+- **Kategori** dikelola Kapusbangdik lewat tombol *Kelola kategori* (tambah, ganti nama, urutkan, hapus) dan disimpan di sheet `KategoriDokumen` (urutan baris = urutan tampilan). Kategori awal: Pedoman, SK Direktur, Standar Operasional Prosedur (SOP), Formulir, Lainnya. Ganti nama ikut memindahkan dokumennya; kategori yang masih berisi dokumen tidak dapat dihapus.
 - Data di sheet `PedomanFormulir`; berkas (PDF/Word/Excel/PowerPoint, maks. 10 MB) di Google Drive akun pemilik skrip, subfolder **Pedoman dan Formulir** pada folder **Monev Pembelajaran — Berkas RPS**, tidak dibagikan publik dan diunduh melalui aplikasi. Dokumen juga boleh berupa tautan `https://`. Menghapus dokumen memindahkan berkasnya ke Sampah Drive.
 - Sheet dan subfolder dibuat otomatis saat dokumen pertama disimpan; tidak ada izin Google baru.
 

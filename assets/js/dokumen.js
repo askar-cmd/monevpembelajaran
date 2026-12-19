@@ -2,7 +2,8 @@
  * PEDOMAN DAN FORMULIR: dokumen acuan dari Pusbangdik untuk diunduh
  * ---------------------------------------------------------------------
  * - Semua pengguna yang sudah masuk (dosen, Ketua Program Studi, Ketua
- *   Jurusan, pimpinan) melihat daftar dokumen per kategori dan mengunduhnya.
+ *   Jurusan, pimpinan) melihat daftar dokumen per kategori (Pedoman, SK
+ *   Direktur, SOP, Formulir, Lainnya) dan mengunduhnya.
  * - Kapusbangdik menambah dokumen (unggah berkas PDF/Word/Excel/PowerPoint
  *   maks. 10 MB, atau tautan https), mengubah, menyembunyikan, mengurutkan,
  *   dan menghapusnya. Hak ini diperiksa di server (Code.gs: postDokumen_).
@@ -17,7 +18,7 @@
   const toast = (m, ms) => M.toast(m, ms);
   const tgl = s => { if (!s) return "-"; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }); };
   const ukuran = n => !n ? "" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1).replace(".", ",") + " MB";
-  const KATEGORI = ["Pedoman", "Formulir", "Lainnya"];
+  const KATEGORI = ["Pedoman", "SK Direktur", "Standar Operasional Prosedur (SOP)", "Formulir", "Lainnya"];
   const MAKS = 10 * 1024 * 1024;
   const MIME = {
     pdf: "application/pdf", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -64,7 +65,10 @@
     if (!ses) { body.innerHTML = `<div class="card empty">Silakan <a href="#" id="dMasuk">masuk</a> dengan NIP (pejabat) atau NIDN (dosen) untuk melihat dan mengunduh pedoman dan formulir.</div>`; $("#dMasuk").onclick = e => { e.preventDefault(); M.loginModal(null, view); }; return; }
     try { await muat(); }
     catch (e) { body.innerHTML = `<div class="card empty">${/tidak dikenal server/i.test(e.message) ? "<b>Fitur Pedoman dan Formulir belum aktif di server.</b><br>Server perlu diperbarui dengan <code>apps-script/Code.gs</code> terbaru (Versi baru pada deployment yang sama)." : "<b>Gagal memuat dokumen.</b><br>" + esc(e.message)}</div>`; return; }
-    if (st.kelola) { $("#dHead").innerHTML = `<button class="btn" id="dTambah">Tambah dokumen</button>`; $("#dTambah").onclick = () => formDokumen(null); }
+    if (st.kelola) {
+      $("#dHead").innerHTML = `<button class="btn ghost" id="dKategori">Kelola kategori</button><button class="btn" id="dTambah">Tambah dokumen</button>`;
+      $("#dTambah").onclick = () => formDokumen(null); $("#dKategori").onclick = () => kelolaKategori();
+    }
     gambar();
   }
 
@@ -149,6 +153,43 @@
   async function geser(id, arah) {
     try { await Api.post(Object.assign({ action: "dokumenGeser", id, arah }, Api.auth(Session.get()))); await muat(); gambar(); }
     catch (e) { toast("Gagal mengubah urutan: " + e.message, 5000); }
+  }
+
+  /* ---------- Kapusbangdik: kelola kategori ---------- */
+  function kelolaKategori() {
+    const bg = modal(`<h2>Kelola kategori</h2><p class="muted">Urutan kategori di sini menjadi urutan tampilan bagi semua pengguna. Kategori yang masih berisi dokumen tidak dapat dihapus; pindahkan dulu dokumennya lewat tombol Ubah.</p>
+      <div id="kList"></div>
+      <div class="row" style="gap:8px;margin-top:12px;align-items:flex-end"><label class="field" style="flex:1"><span>Kategori baru</span><input id="kBaru" maxlength="60" placeholder="Contoh: Panduan Akademik"></label><button class="btn" id="kTambah">Tambah</button></div>
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" id="kTutup">Selesai</button></div>`);
+    let ubah = false;
+    const kirim = async (body, pesan) => {
+      try { const j = await Api.post(Object.assign(body, Api.auth(Session.get()))); st.kategori = j.kategori || st.kategori; ubah = true; if (pesan) toast(pesan); isi(); return true; }
+      catch (e) { toast(e.message, 6000); return false; }
+    };
+    const isi = () => {
+      const jml = k => st.list.filter(x => x.kategori === k).length;
+      $("#kList", bg).innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Kategori</th><th class="num">Dokumen</th><th style="width:1%"></th></tr></thead><tbody>
+        ${st.kategori.map((k, i) => `<tr><td><b>${esc(k)}</b></td><td class="num">${jml(k)}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">
+          <button class="btn sm ghost" data-kg="${i}|naik" title="Pindah ke atas" aria-label="Pindah ke atas" ${i === 0 ? "disabled" : ""}>▲</button>
+          <button class="btn sm ghost" data-kg="${i}|turun" title="Pindah ke bawah" aria-label="Pindah ke bawah" ${i === st.kategori.length - 1 ? "disabled" : ""}>▼</button>
+          <button class="btn sm ghost" data-kr="${i}">Ganti nama</button>
+          <button class="btn sm danger" data-kh="${i}" ${jml(k) ? `disabled title="Masih berisi dokumen"` : ""}>Hapus</button></div></td></tr>`).join("")}
+        </tbody></table></div>`;
+      bg.querySelectorAll("[data-kg]").forEach(b => b.onclick = () => { const [i, arah] = b.dataset.kg.split("|"); kirim({ action: "kategoriGeser", nama: st.kategori[+i], arah }); });
+      bg.querySelectorAll("[data-kr]").forEach(b => b.onclick = () => {
+        const lama = st.kategori[+b.dataset.kr], nama = prompt(`Nama baru untuk kategori "${lama}":`, lama);
+        if (nama && nama.trim() && nama.trim() !== lama) kirim({ action: "kategoriSimpan", lama, nama: nama.trim() }, "Nama kategori diganti.");
+      });
+      bg.querySelectorAll("[data-kh]").forEach(b => b.onclick = () => { const k = st.kategori[+b.dataset.kh]; if (confirm(`Hapus kategori "${k}"?`)) kirim({ action: "kategoriHapus", nama: k }, "Kategori dihapus."); });
+    };
+    isi();
+    $("#kTambah", bg).onclick = async () => {
+      const nama = $("#kBaru", bg).value.trim();
+      if (nama.length < 2) return toast("Isi nama kategori baru.");
+      if (await kirim({ action: "kategoriSimpan", nama }, "Kategori ditambahkan.")) $("#kBaru", bg).value = "";
+    };
+    $("#kBaru", bg).addEventListener("keydown", e => { if (e.key === "Enter") $("#kTambah", bg).click(); });
+    $("#kTutup", bg).onclick = async () => { bg.remove(); if (ubah) { await muat(); gambar(); } };
   }
 
   window.MONEV_DOKUMEN = { view };

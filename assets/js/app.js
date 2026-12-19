@@ -619,9 +619,9 @@
         <li>Ketua Jurusan dan pimpinan menelaah rekap dan memberi catatan pada tombol <b>Rincian</b>.</li>
       </ol></div>
       <div class="card"><h3>Pedoman dan Formulir (semua pengguna)</h3><ol>
-        <li>Menu <b>Pedoman dan Formulir</b> berisi dokumen acuan dari Pusbangdik, misalnya Pedoman Penyelenggaraan Pendidikan, Form RPS, dan Form Kontrak Kuliah, dikelompokkan per kategori.</li>
+        <li>Menu <b>Pedoman dan Formulir</b> berisi dokumen acuan dari Pusbangdik, dikelompokkan per kategori, misalnya Pedoman (Pedoman Penyelenggaraan Pendidikan), SK Direktur, Standar Operasional Prosedur (SOP), dan Formulir (Form RPS, Form Kontrak Kuliah).</li>
         <li>Masuk dengan NIP (pejabat) atau NIDN (dosen), lalu tekan <b>Unduh</b> atau <b>Buka tautan</b> pada dokumen yang diperlukan. Kotak <b>Cari dokumen</b> membantu menemukan dokumen dengan cepat.</li>
-        <li><b>Kapusbangdik</b> menambah dokumen dengan <b>Tambah dokumen</b> (unggah PDF, Word, Excel, atau PowerPoint maks. 10 MB, atau tempel tautan), serta mengubah, menyembunyikan, mengurutkan (▲ ▼), dan menghapusnya.</li>
+        <li><b>Kapusbangdik</b> menambah dokumen dengan <b>Tambah dokumen</b> (unggah PDF, Word, Excel, atau PowerPoint maks. 10 MB, atau tempel tautan), serta mengubah, menyembunyikan, mengurutkan (▲ ▼), dan menghapusnya. Tombol <b>Kelola kategori</b> untuk menambah, mengganti nama, mengurutkan, dan menghapus kategori; kategori yang masih berisi dokumen tidak dapat dihapus.</li>
       </ol></div>
       <div class="card"><h3>Untuk Pimpinan / Pusbangdik</h3><ol>
         <li>Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, dan Kepala Pusat Pengembangan Pendidikan masuk dengan <b>NIP</b> dan <b>PIN</b>.</li>

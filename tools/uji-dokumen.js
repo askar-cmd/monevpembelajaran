@@ -17,7 +17,8 @@ function lembarTiruan() {
       setValues: v => { for (let i = 0; i < v.length; i++) for (let j = 0; j < v[i].length; j++) rows[r - 1 + i][c - 1 + j] = v[i][j]; },
       setValue: v => { rows[r - 1][c - 1] = v; }, setNumberFormat() { return this; }
     }),
-    deleteRow: r => rows.splice(r - 1, 1)
+    deleteRow: r => rows.splice(r - 1, 1),
+    deleteRows: (r, n) => rows.splice(r - 1, n)
   };
 }
 const sheets = {}, berkas = {}, sampah = [];
@@ -71,6 +72,16 @@ cek(!post({ action: "dokumenSimpan", kategori: "Rahasia", judul: "Kategori asing
 const besar = Buffer.alloc(10 * 1024 * 1024 + 1).toString("base64");
 cek(!post({ action: "dokumenSimpan", kategori: "Pedoman", judul: "Terlalu besar", file: { nama: "b.pdf", mime: "application/pdf", base64: besar } }, KAPUS).ok, "Berkas lebih dari 10 MB ditolak");
 
+r = post({ action: "dokumenSimpan", kategori: "Standar Operasional Prosedur (SOP)", judul: "SOP Penyusunan RPS", tautan: "https://contoh.id/sop" }, KAPUS);
+cek(r.ok && r.data.kategori === "Standar Operasional Prosedur (SOP)", "Kapusbangdik menambah SOP");
+const idSop = r.data.id;
+r = post({ action: "dokumenSimpan", kategori: "SK Direktur", judul: "SK Direktur tentang Kalender Akademik", tautan: "https://contoh.id/sk" }, KAPUS);
+cek(r.ok && r.data.kategori === "SK Direktur", "Kapusbangdik menambah SK Direktur");
+const idSk = r.data.id;
+r = get({ action: "dokumenList" }, DOSEN);
+cek(r.ok && r.data.map(x => x.kategori).join("|") === "Pedoman|SK Direktur|Standar Operasional Prosedur (SOP)|Formulir|Formulir", "Urutan kategori: Pedoman, SK Direktur, SOP, Formulir");
+cek(r.kategori.join("|") === "Pedoman|SK Direktur|Standar Operasional Prosedur (SOP)|Formulir|Lainnya", "Server mengirim 5 pilihan kategori");
+cek(post({ action: "dokumenHapus", id: idSop }, KAPUS).ok && post({ action: "dokumenHapus", id: idSk }, KAPUS).ok, "SOP dan SK uji dihapus kembali");
 r = get({ action: "dokumenList" }, DOSEN);
 cek(r.ok && r.data.map(x => x.judul).join("|") === "Pedoman Penyelenggaraan Pendidikan|Form RPS|Form Kontrak Kuliah", "Dosen melihat 3 dokumen, urut Pedoman lalu Formulir");
 r = get({ action: "dokumenList" }, { nip: "kaprodi", pin: "x", prodiId: "d3-tlm" });
@@ -93,4 +104,26 @@ cek(r.ok && sampah.indexOf("F1") >= 0 && Buffer.from(get({ action: "dokumenBerka
 cek(!post({ action: "dokumenHapus", id: idPedoman }, DOSEN).ok, "Dosen tidak dapat menghapus");
 r = post({ action: "dokumenHapus", id: idPedoman }, KAPUS);
 cek(r.ok && get({ action: "dokumenList" }, KAPUS).data.length === 2 && sampah.indexOf("F3") >= 0, "Kapusbangdik menghapus dokumen; berkasnya ke Sampah");
+
+/* kategori dikelola Kapusbangdik */
+const daftarKat = () => get({ action: "dokumenList" }, DOSEN).kategori.join("|");
+cek(daftarKat() === "Pedoman|SK Direktur|Standar Operasional Prosedur (SOP)|Formulir|Lainnya", "Kategori awal: Pedoman, SK Direktur, SOP, Formulir, Lainnya");
+cek(!post({ action: "kategoriSimpan", nama: "Panduan Akademik" }, DOSEN).ok, "Dosen tidak dapat menambah kategori");
+r = post({ action: "kategoriSimpan", nama: "Panduan Akademik" }, KAPUS);
+cek(r.ok && daftarKat().endsWith("|Lainnya|Panduan Akademik"), "Kapusbangdik menambah kategori Panduan Akademik");
+cek(!post({ action: "kategoriSimpan", nama: "panduan akademik" }, KAPUS).ok, "Nama kategori kembar ditolak");
+cek(!post({ action: "kategoriSimpan", nama: "x" }, KAPUS).ok, "Nama kategori terlalu pendek ditolak");
+r = post({ action: "dokumenSimpan", kategori: "Panduan Akademik", judul: "Panduan Akademik 2026", tautan: "https://contoh.id/pa" }, KAPUS);
+cek(r.ok, "Dokumen dapat disimpan di kategori baru");
+const idPa = r.data.id;
+r = post({ action: "kategoriGeser", nama: "Panduan Akademik", arah: "naik" }, KAPUS);
+cek(r.ok && daftarKat().endsWith("|Panduan Akademik|Lainnya"), "Kategori dapat diurutkan");
+r = post({ action: "kategoriSimpan", lama: "Panduan Akademik", nama: "Panduan" }, KAPUS);
+cek(r.ok && get({ action: "dokumenList" }, DOSEN).data.find(x => x.id === idPa).kategori === "Panduan", "Ganti nama kategori: dokumennya ikut pindah");
+r = post({ action: "kategoriHapus", nama: "Panduan" }, KAPUS);
+cek(!r.ok && /masih berisi 1 dokumen/.test(r.error), "Kategori berisi dokumen tidak dapat dihapus");
+post({ action: "dokumenSimpan", id: idPa, kategori: "Lainnya", judul: "Panduan Akademik 2026", tautan: "https://contoh.id/pa" }, KAPUS);
+r = post({ action: "kategoriHapus", nama: "Panduan" }, KAPUS);
+cek(r.ok && daftarKat() === "Pedoman|SK Direktur|Standar Operasional Prosedur (SOP)|Formulir|Lainnya", "Setelah dokumennya dipindah, kategori kosong dapat dihapus");
+cek(!post({ action: "dokumenSimpan", kategori: "Panduan", judul: "Kategori terhapus", tautan: "https://contoh.id/x" }, KAPUS).ok, "Kategori yang sudah dihapus tidak dapat dipakai");
 process.exit(gagal ? 1 : 0);

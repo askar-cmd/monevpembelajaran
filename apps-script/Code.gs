@@ -193,7 +193,7 @@ const MIME_RPS = ["application/pdf", "application/vnd.openxmlformats-officedocum
  * dan menyiapkan sheet Dosen, MataKuliah, RPS, dan Kurikulum (bila belum ada). Aman dijalankan ulang. */
 function izinkanDrive() {
   const f = folderRps_();
-  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["KontrakKuliah", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM], ["PedomanFormulir", KOLOM_DOKUMEN]].forEach(x => {
+  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["KontrakKuliah", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM], ["PedomanFormulir", KOLOM_DOKUMEN], ["KategoriDokumen", ["kategori"]]].forEach(x => {
     const sh = lembar_(x[0], x[1]);
     if (x[0] === "Dosen") sh.getRange("A:A").setNumberFormat("@"); // NIDN berawalan 0 tidak boleh hilang
   });
@@ -351,7 +351,21 @@ function simpanBerkas_(f, folder, namaDasar) {
  * Hak tulis diperiksa di server (kapusbangdik_), bukan hanya disembunyikan di tampilan.
  * ================================================================ */
 const KOLOM_DOKUMEN = ["id", "kategori", "judul", "keterangan", "fileId", "fileNama", "fileMime", "ukuran", "tautan", "urutan", "aktif", "diunggah", "diubah", "oleh"];
-const KATEGORI_DOKUMEN = ["Pedoman", "Formulir", "Lainnya"];
+/* kategori awal; sesudahnya kategori dikelola Kapusbangdik di sheet "KategoriDokumen" (tambah, ganti nama, urutkan, hapus) */
+const KATEGORI_DOKUMEN = ["Pedoman", "SK Direktur", "Standar Operasional Prosedur (SOP)", "Formulir", "Lainnya"];
+function lembarKategori_() {
+  const sh = lembar_("KategoriDokumen", ["kategori"]);
+  if (sh.getLastRow() < 2) KATEGORI_DOKUMEN.forEach(k => sh.appendRow([k]));
+  return sh;
+}
+/* daftar kategori menurut urutan baris sheet */
+function bacaKategori_() { return lembarKategori_().getDataRange().getValues().slice(1).map(r => String(r[0] || "").trim()).filter(Boolean); }
+function tulisKategori_(list) {
+  const sh = lembarKategori_();
+  if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+  list.forEach(k => sh.appendRow([k]));
+}
+const namaKategoriSah_ = s => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length >= 2 && s.length <= 60 && !/[<>"]/.test(s) ? s : ""; };
 const MAKS_BERKAS_DOKUMEN = 10 * 1024 * 1024; // 10 MB
 const MIME_DOKUMEN = {
   "application/pdf": "pdf", "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
@@ -375,9 +389,10 @@ function tulisDokumen_(x) {
   if (x.baris) sh.getRange(x.baris, 1, 1, row.length).setValues([row]);
   else { sh.appendRow(row); x.baris = sh.getLastRow(); }
 }
-/* urut: kategori (sesuai KATEGORI_DOKUMEN), lalu nomor urut, lalu judul */
-function urutDokumen_(list) {
-  const ki = k => { const i = KATEGORI_DOKUMEN.indexOf(k); return i < 0 ? 99 : i; };
+/* urut: kategori (sesuai urutan sheet KategoriDokumen), lalu nomor urut, lalu judul */
+function urutDokumen_(list, kat) {
+  kat = kat || bacaKategori_();
+  const ki = k => { const i = kat.indexOf(k); return i < 0 ? 99 : i; };
   return list.sort((a, b) => ki(a.kategori) - ki(b.kategori) || a.urutan - b.urutan || a.judul.localeCompare(b.judul));
 }
 /* pengguna yang sudah masuk dengan kredensial sah: pimpinan/Ketua Jurusan/admin, Ketua Program Studi, atau dosen */
@@ -394,7 +409,7 @@ function getDokumen_(p) {
     if (!penggunaSah_(p)) return { ok: false, error: "Silakan masuk terlebih dahulu" };
     const kelola = !!kapusbangdik_(p);
     const data = urutDokumen_(bacaDokumen_()).filter(x => kelola || x.aktif).map(dokumenUntukKlien_);
-    return { ok: true, kelola: kelola, kategori: KATEGORI_DOKUMEN, data: data };
+    return { ok: true, kelola: kelola, kategori: bacaKategori_(), data: data };
   }
   if (p.action === "dokumenBerkas") {
     if (!penggunaSah_(p)) return { ok: false, error: "Silakan masuk terlebih dahulu" };
@@ -406,16 +421,54 @@ function getDokumen_(p) {
   return null;
 }
 
+/* Kapusbangdik: tambah kategori (nama), ganti nama (lama -> nama; dokumen ikut pindah), geser (nama, arah), hapus (nama, hanya bila kosong) */
+function postKategori_(b) {
+  const kat = bacaKategori_(), idx = k => kat.findIndex(x => x.toLowerCase() === String(k || "").trim().toLowerCase());
+  if (b.action === "kategoriSimpan") {
+    const nama = namaKategoriSah_(b.nama);
+    if (!nama) return { ok: false, error: "Nama kategori 2 s.d. 60 karakter" };
+    if (b.lama) {
+      const i = kat.indexOf(String(b.lama));
+      if (i < 0) return { ok: false, error: "Kategori tidak ditemukan" };
+      const j = idx(nama); if (j >= 0 && j !== i) return { ok: false, error: "Kategori \"" + kat[j] + "\" sudah ada" };
+      const lama = kat[i]; kat[i] = nama; tulisKategori_(kat);
+      const sh = lembar_("PedomanFormulir", KOLOM_DOKUMEN);
+      bacaDokumen_().filter(x => x.kategori === lama).forEach(x => sh.getRange(x.baris, 2).setValue(nama));
+      log_("kategori-ubah", "", "", lama + " -> " + nama);
+      return { ok: true, kategori: kat };
+    }
+    if (idx(nama) >= 0) return { ok: false, error: "Kategori \"" + kat[idx(nama)] + "\" sudah ada" };
+    if (kat.length >= 30) return { ok: false, error: "Jumlah kategori paling banyak 30" };
+    kat.push(nama); tulisKategori_(kat);
+    log_("kategori-tambah", "", "", nama);
+    return { ok: true, kategori: kat };
+  }
+  const i = kat.indexOf(String(b.nama || ""));
+  if (i < 0) return { ok: false, error: "Kategori tidak ditemukan" };
+  if (b.action === "kategoriHapus") {
+    const n = bacaDokumen_().filter(x => x.kategori === kat[i]).length;
+    if (n) return { ok: false, error: "Kategori \"" + kat[i] + "\" masih berisi " + n + " dokumen. Pindahkan dokumennya ke kategori lain lebih dulu." };
+    if (kat.length <= 1) return { ok: false, error: "Sisakan paling sedikit satu kategori" };
+    const nama = kat.splice(i, 1)[0]; tulisKategori_(kat);
+    log_("kategori-hapus", "", "", nama);
+    return { ok: true, kategori: kat };
+  }
+  const j = b.arah === "naik" ? i - 1 : i + 1;
+  if (j >= 0 && j < kat.length) { const t = kat[i]; kat[i] = kat[j]; kat[j] = t; tulisKategori_(kat); }
+  return { ok: true, kategori: kat };
+}
+
 function postDokumen_(b) {
-  if (["dokumenSimpan", "dokumenHapus", "dokumenGeser"].indexOf(b.action) < 0) return null;
+  if (["dokumenSimpan", "dokumenHapus", "dokumenGeser", "kategoriSimpan", "kategoriGeser", "kategoriHapus"].indexOf(b.action) < 0) return null;
   const k = kapusbangdik_(b);
   if (!k) return { ok: false, error: "Pengelolaan pedoman dan formulir hanya oleh Kapusbangdik" };
+  if (b.action.indexOf("kategori") === 0) return postKategori_(b);
   const semua = bacaDokumen_(), now = new Date().toISOString(), oleh = k.jabatan || "Kapusbangdik";
   if (b.action === "dokumenSimpan") {
     let x = b.id ? semua.find(r => r.id === String(b.id)) : null;
     if (b.id && !x) return { ok: false, error: "Dokumen tidak ditemukan" };
     const judul = String(b.judul || "").trim().slice(0, 200), keterangan = String(b.keterangan || "").trim().slice(0, 500);
-    const kategori = KATEGORI_DOKUMEN.indexOf(b.kategori) >= 0 ? b.kategori : "";
+    const kategori = bacaKategori_().indexOf(b.kategori) >= 0 ? b.kategori : "";
     if (judul.length < 3) return { ok: false, error: "Judul dokumen wajib diisi" };
     if (!kategori) return { ok: false, error: "Pilih kategori dokumen" };
     const tautan = String(b.tautan || "").trim();
