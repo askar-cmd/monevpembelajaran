@@ -110,7 +110,7 @@ Catatan: setiap kali `Code.gs` diubah, buat **Manage deployments → Edit → Ne
 
 | Langkah | Pelaku | Di aplikasi |
 |---|---|---|
-| Buka periode pengisian | Pusbangdik | `config.js`: tambah semester di `semester`, ubah `semesterAktif` & `batasPengisian` |
+| Buka periode pengisian | Pusbangdik | `config.js`: tambah semester di `semester`, ubah `semesterAktif` & `batasPengisian` (periode standar: Ganjil 1 Agustus s.d. 4 Januari; Genap 1 Februari s.d. 4 Agustus) |
 | Isi instrumen monitoring dan evaluasi | Ketua Program Studi | menu **Pengisian Instrumen**; Bagian K otomatis memuat rekomendasi semester lalu |
 | Validasi | Ketua Jurusan | memeriksa isian sebelum program studi menekan **Kirim versi final** |
 | Telaah | Pusbangdik/Pimpinan | **Dashboard Institusi (20 program studi)**, peringatan dini, catatan pimpinan |
@@ -141,7 +141,7 @@ Agar evaluasi lebih akuntabel, format Genap 2025/2026 dikembangkan sebagai berik
 
 ## 7a. Monev RPS dan Monev Kurikulum (Desember 2026)
 
-- **Monev RPS** (`assets/js/rps.js`): dosen masuk dengan **NIDN + PIN** (PIN awal `1234`, wajib diganti), mengunggah RPS (PDF/DOCX ≤ 8 MB) per mata kuliah per program studi. Ketua Program Studi menelaah: kesesuaian dengan **Template RPS OBE**, 13 komponen (9 komponen minimal + 4 butir mutu OBE), lalu *Disetujui* / *Perlu revisi*. Tanggal penyetoran pertama tercatat otomatis. Ketua Jurusan dan pimpinan memantau dan memberi catatan; rekap dapat diunduh (XLSX).
+- **Monev RPS** (`assets/js/rps.js`): dosen masuk dengan **NIDN + PIN** (PIN awal `1234`, wajib diganti), mengunggah RPS (PDF/DOCX ≤ 8 MB) per mata kuliah per program studi. Ketua Program Studi menelaah: kesesuaian dengan **Template RPS OBE**, 13 komponen (9 komponen minimal + 4 butir mutu OBE), lalu *Disetujui* / *Perlu revisi*. RPS dan kontrak kuliah yang pengampu atau pengembangnya Ketua Program Studi sendiri ditelaah Ketua Jurusan (dicocokkan dari nama pejabat aktif, tanpa gelar). Tanggal penyetoran pertama tercatat otomatis. Ketua Jurusan dan pimpinan memantau dan memberi catatan; rekap dapat diunduh (XLSX).
 - **Daftar dosen** (sheet `Dosen`) dikelola Kapusbangdik, Ketua Jurusan, dan Ketua Program Studi (jurusannya) melalui menu Monev RPS → *Daftar dosen* (bisa tempel dari Excel). **Isi daftar dosen tidak boleh ditulis ke repositori.**
 - **Mata kuliah berjalan** (sheet `MataKuliah`) diimpor Kapusbangdik dari SIAKAD (tempel dari Excel) sebagai acuan cakupan RPS dan daftar "RPS Saya" setiap dosen.
 - **Monev Kurikulum** (`assets/js/kurikulum.js`): Ketua Program Studi mengisi jumlah sks lulus, tahun kurikulum, nomor SK penetapan, pejabat yang menetapkan, semester mulai digunakan, tanggal mulai/selesai workshop, serta mengunggah SK, dokumen kurikulum, dan laporan workshop.

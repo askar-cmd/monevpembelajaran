@@ -283,6 +283,29 @@ function bolehLihatRps_(q, x) {
   return !!d && anggotaTim_(x, d.nip);
 }
 const tanpaBaris_ = x => { const y = Object.assign({}, x); delete y.baris; return y; };
+/* Aturan telaah (Kapusbangdik, 19 Desember 2026): bila dosen pengampu atau pengembang RPS/kontrak kuliah adalah
+ * Ketua Program Studi yang sedang menjabat, penelaahnya Ketua Jurusan, dan Ketua Program Studi tidak menelaah dokumennya sendiri.
+ * Pencocokan memakai nama (tanpa gelar) karena Ketua Program Studi masuk dengan NIP, sedangkan dosen dengan NIDN. */
+function intiNama_(s) {
+  let t = String(s || "").split(",")[0].toLowerCase().replace(/[^a-z\s.]/g, " ").replace(/\s+/g, " ").trim(), lama;
+  do { lama = t; t = t.replace(/^(prof|dr|drg|ir|hj|h|apt|ns)\.?\s+/, ""); } while (t !== lama);
+  return t.replace(/\./g, " ").replace(/\s+/g, " ").trim();
+}
+const hurufSaja_ = s => " " + String(s || "").toLowerCase().replace(/[^a-z]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+function pengampuKaprodi_(x, reg, mk) {
+  const k = kaprodiAktif_(x.prodiId, reg); if (!k || !k.nama) return false;
+  const inti = intiNama_(k.nama); if (!inti) return false;
+  if (intiNama_(x.namaDosen) === inti) return true;
+  if (inti.indexOf(" ") < 0) return false; /* nama satu kata: hanya kecocokan penuh dengan pengunggah */
+  const kunci = kunciMk_(x.kodeMk, x.namaMk);
+  const tim = [x.dosenTim].concat((mk || []).filter(m => m.prodiId === x.prodiId && kunciMk_(m.kodeMk, m.namaMk) === kunci).map(m => m.namaDosen)).join(" ; ");
+  return hurufSaja_(tim).indexOf(" " + inti + " ") >= 0;
+}
+/* tandai setiap dokumen dengan penelaahnya: penelaahKajur = true bila pengampunya Ketua Program Studi */
+function tandaiPenelaah_(list, sem) {
+  const reg = readPejabat_(), mk = bacaMk_(sem);
+  return list.map(x => Object.assign(tanpaBaris_(x), { penelaahKajur: pengampuKaprodi_(x, reg, mk) }));
+}
 
 function bacaKurikulum_() {
   const v = lembar_("Kurikulum", KOLOM_KURIKULUM).getDataRange().getValues(), out = [];
@@ -333,14 +356,14 @@ function getModul_(p) {
   if (p.action === "rpsList") {
     if (!valid_(p.semester)) return { ok: false, error: "Semester tidak valid" };
     const semua = bacaRps_(jenis_(p)).filter(x => x.semester === p.semester);
-    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", jenis: jenis_(p), data: semua.filter(x => x.prodiId === p.prodiId).map(tanpaBaris_) };
+    if (p.prodiId && checkPin_(p.prodiId, p.pin, p.nip)) return { ok: true, peran: "prodi", jenis: jenis_(p), data: tandaiPenelaah_(semua.filter(x => x.prodiId === p.prodiId), p.semester) };
     if (p.mode === "dosen") {
       const d = dosenAuth_(p.nip, p.pin); if (!d) return { ok: false, error: "NIDN/PIN dosen tidak valid" };
       const mk = bacaMk_(p.semester);
       return { ok: true, peran: "dosen", jenis: jenis_(p), data: semua.filter(x => anggotaTim_(x, d.nip, mk)).map(x => Object.assign(tanpaBaris_(x), { milikSendiri: x.nipDosen === d.nip })) };
     }
     const m = manajemen_(p); if (!m) return { ok: false, error: "Silakan masuk terlebih dahulu" };
-    return { ok: true, peran: m.role, jenis: jenis_(p), data: semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan).map(tanpaBaris_) };
+    return { ok: true, peran: m.role, jenis: jenis_(p), data: tandaiPenelaah_(semua.filter(x => m.role !== "kajur" || jurusanProdi_(x.prodiId) === m.jurusan), p.semester) };
   }
   if (p.action === "rpsBerkas") {
     const x = bacaRps_(jenis_(p)).find(r => r.id === String(p.id || ""));
@@ -461,8 +484,13 @@ function postModul_(b) {
   if (b.action === "rpsTelaah") {
     const J = JENIS_DOK[jenis_(b)], x = bacaRps_(jenis_(b)).find(r => r.id === String(b.id || ""));
     if (!x) return { ok: false, error: "Data " + J.label + " tidak ditemukan" };
-    const admin = isAdmin_(b.key);
-    if (!admin && !(b.prodiId === x.prodiId && checkPin_(x.prodiId, b.pin, b.nip))) return { ok: false, error: "Telaah " + J.label + " hanya oleh Ketua Program Studi " + x.prodiId };
+    const admin = isAdmin_(b.key), olehKajur = pengampuKaprodi_(x, readPejabat_(), bacaMk_(x.semester));
+    let kj = null;
+    if (olehKajur) {
+      kj = admin ? null : manajemen_(b);
+      if (!admin && !(kj && kj.role === "kajur" && jurusanProdi_(x.prodiId) === kj.jurusan))
+        return { ok: false, error: J.label + " ini diampu Ketua Program Studi, sehingga ditelaah Ketua Jurusan " + jurusanProdi_(x.prodiId) };
+    } else if (!admin && !(b.prodiId === x.prodiId && checkPin_(x.prodiId, b.pin, b.nip))) return { ok: false, error: "Telaah " + J.label + " hanya oleh Ketua Program Studi " + x.prodiId };
     if (["disetujui", "revisi"].indexOf(b.keputusan) < 0) return { ok: false, error: "Keputusan tidak valid" };
     const cek = (Array.isArray(b.cek) ? b.cek : []).slice(0, J.komponen).map(v => !!v);
     if (cek.length !== J.komponen) return { ok: false, error: "Lengkapi seluruh komponen telaah" };
@@ -470,8 +498,8 @@ function postModul_(b) {
     /* RPS: kesesuaian dengan Template RPS OBE institusi; kontrak kuliah: kesesuaian dengan RPS mata kuliahnya */
     if (["sesuai", "sebagian", "tidak"].indexOf(b.template) < 0) return { ok: false, error: x.jenis === "kontrak" ? "Pilih penilaian kesesuaian kontrak kuliah dengan RPS" : "Pilih penilaian kesesuaian dengan Template RPS OBE" };
     if (b.keputusan === "revisi" && catatan.length < 5) return { ok: false, error: "Tuliskan catatan perbaikan untuk dosen" };
-    const k = admin ? null : kaprodiAktif_(x.prodiId), now = new Date().toISOString();
-    x.telaah = { template: b.template, cek: cek, skor: Math.round(cek.filter(Boolean).length / cek.length * 1000) / 10, keputusan: b.keputusan, catatan: catatan, oleh: k ? k.nama : "Admin", jabatan: admin ? "Admin" : "Ketua Program Studi", waktu: now, versi: x.versi };
+    const k = admin || kj ? null : kaprodiAktif_(x.prodiId), now = new Date().toISOString();
+    x.telaah = { template: b.template, cek: cek, skor: Math.round(cek.filter(Boolean).length / cek.length * 1000) / 10, keputusan: b.keputusan, catatan: catatan, oleh: kj ? kj.nama || "" : k ? k.nama : "Admin", jabatan: admin ? "Admin" : kj ? kj.jabatan : "Ketua Program Studi", waktu: now, versi: x.versi };
     x.status = b.keputusan;
     x.riwayat.push({ aksi: b.keputusan === "disetujui" ? "disetujui" : "perlu revisi", versi: x.versi, oleh: x.telaah.oleh, waktu: now });
     tulisRps_(x);

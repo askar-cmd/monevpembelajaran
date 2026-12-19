@@ -60,7 +60,7 @@ Batas Apps Script: 200 versi per proyek; workflow hanya berjalan bila `Code.gs` 
 | 1 | Kapusbangdik | Monev RPS → impor **mata kuliah berjalan** semester ini (tempel dari ekspor jadwal SIAKAD). |
 | 2 | Kapusbangdik / Ketua Jurusan / Ketua Program Studi | Monev RPS → **Daftar dosen**: daftarkan dosen (NIDN, nama, homebase). |
 | 3 | Dosen | Masuk dengan **NIDN + PIN awal 1234**, wajib mengganti PIN, lalu unggah RPS (PDF/DOCX ≤ 8 MB). |
-| 4 | Ketua Program Studi | Telaah RPS: kesesuaian Template RPS OBE, 13 komponen, keputusan *Disetujui* / *Perlu revisi*. |
+| 4 | Ketua Program Studi (Ketua Jurusan bila pengampunya Ketua Program Studi) | Telaah RPS: kesesuaian Template RPS OBE, 13 komponen, keputusan *Disetujui* / *Perlu revisi*. |
 | 5 | Ketua Program Studi | Monev Kurikulum → isi jumlah sks lulus, tahun kurikulum, nomor dan tanggal SK, pejabat yang menetapkan, semester mulai digunakan, tanggal mulai/selesai workshop; unggah SK, dokumen kurikulum, dan laporan workshop. |
 | 6 | Ketua Jurusan dan pimpinan | Pantau rekap, beri catatan, unduh rekap. |
 
