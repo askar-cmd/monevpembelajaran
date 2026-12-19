@@ -431,10 +431,15 @@
     return Number(v).toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  /* Periode pengisian: Ganjil 1 Juli s.d. 15 Januari; Genap 1 Januari s.d. 15 Juli (ditegakkan juga oleh server) */
+  /* Periode pengisian standar: Ganjil 1 Juli s.d. 15 Januari; Genap 1 Januari s.d. 15 Juli (ditegakkan juga oleh server).
+   * Batas per semester pada config.js (semester[].batasPengisian) dapat memajukan batas di aplikasi. */
   const periode = sem => {
     const m = /^(ganjil|genap)-(\d{4})-(\d{4})$/.exec(String(sem || "")); if (!m) return null;
     const p = m[1] === "ganjil" ? { mulai: m[2] + "-07-01", batas: m[3] + "-01-15" } : { mulai: m[3] + "-01-01", batas: m[3] + "-07-15" };
+    /* batas yang ditetapkan Pusbangdik per semester di config.js (mis. Ganjil 2026/2027: 4 Januari 2027) menggantikan batas standar */
+    const sc = (C.semester || []).find(x => x.id === sem);
+    if (sc && /^\d{4}-\d{2}-\d{2}$/.test(sc.mulaiPengisian || "")) p.mulai = sc.mulaiPengisian;
+    if (sc && /^\d{4}-\d{2}-\d{2}$/.test(sc.batasPengisian || "")) p.batas = sc.batasPengisian;
     const tgl = s => new Date(s + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
     p.label = tgl(p.mulai) + " s.d. " + tgl(p.batas);
     p.terbuka = today() >= p.mulai && today() <= p.batas;

@@ -647,13 +647,13 @@
         ${C.prodi.map(p => `<tr><td><b>${esc(p.kode)}</b></td><td>${esc(p.nama)}</td><td>${esc(p.jenjang)}</td><td>${esc(p.jurusan)}</td></tr>`).join("")}
       </tbody></table></div></div>
       <div class="card"><h3>Ambang dan target yang digunakan</h3><ul class="clean">
-        <li>Periode pengisian instrumen: semester Ganjil 1 Juli s.d. 15 Januari; semester Genap 1 Januari s.d. 15 Juli. Di luar periode, server menolak penyimpanan.</li>
+        <li>Periode pengisian instrumen: semester Ganjil 1 Juli s.d. 15 Januari; semester Genap 1 Januari s.d. 15 Juli. Di luar periode, server menolak penyimpanan.${(() => { const ps = window.MONEV.periode(C.semesterAktif), sa = C.semester.find(x => x.id === C.semesterAktif); return ps && sa ? ` Batas pengisian ${esc(sa.label)} ditetapkan Pusbangdik: <b>${esc(ps.label)}</b>.` : ""; })()}</li>
         <li>Rasio dosen tetap terhadap mahasiswa: rentang ideal 1:27 s.d. 1:30 (capaian 100%); di luar rentang itu peringatan mengikuti skala capaian.</li>
         <li>Kehadiran mahasiswa: kuning &lt; ${A.kehadiranMhs}%, merah &lt; ${A.kehadiranMhsKritis}%.</li>
         ${Object.values(T).map(t => `<li>${t.kode} ${t.label}: ${t.satuan === "1:n" ? "1:" + t.target : t.target + (t.satuan === "%" ? "%" : " " + t.satuan)}</li>`).join("")}
       </ul></div>
       <div class="card"><h3>Dasar acuan</h3><ul class="clean">
-        <li>Permendikbudristek No. 53 Tahun 2023 tentang Penjaminan Mutu Pendidikan Tinggi (SN Dikti dan siklus PPEPP).</li>
+        <li>Permendiktisaintek No. 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi (SN Dikti dan siklus PPEPP), yang mencabut Permendikbudristek No. 53 Tahun 2023.</li>
         <li>Rencana Strategis Bisnis (RSB) BLU Poltekkes Kemenkes Makassar dan Bahan LKJ 2026 (IKM 17.3.x).</li>
         <li>Format Monitoring Pembelajaran TA 2025/2026 (Pusbangdik), dikembangkan menjadi Bagian A–M.</li>
         <li>Komponen minimal RPS (butir 1–9 telaah RPS): rumusan Permendikbud No. 3 Tahun 2020 Pasal 12 ayat (3), yang telah dicabut oleh Permendikbudristek No. 53 Tahun 2023; dipakai sebagai acuan format dan perlu dicocokkan dengan Panduan Penyusunan Kurikulum Pendidikan Tinggi Edisi V (Ditjen Diktiristek, 2024).</li></ul></div>
