@@ -647,7 +647,7 @@
         ${C.prodi.map(p => `<tr><td><b>${esc(p.kode)}</b></td><td>${esc(p.nama)}</td><td>${esc(p.jenjang)}</td><td>${esc(p.jurusan)}</td></tr>`).join("")}
       </tbody></table></div></div>
       <div class="card"><h3>Ambang dan target yang digunakan</h3><ul class="clean">
-        <li>Periode pengisian instrumen: semester Ganjil 1 Juli s.d. 15 Januari; semester Genap 1 Januari s.d. 15 Juli. Di luar periode, server menolak penyimpanan.${(() => { const ps = window.MONEV.periode(C.semesterAktif), sa = C.semester.find(x => x.id === C.semesterAktif); return ps && sa ? ` Batas pengisian ${esc(sa.label)} ditetapkan Pusbangdik: <b>${esc(ps.label)}</b>.` : ""; })()}</li>
+        <li>Periode pengisian instrumen: semester Ganjil 1 Agustus s.d. 4 Januari; semester Genap 1 Februari s.d. 4 Agustus. Di luar periode, server menolak penyimpanan.${(() => { const ps = window.MONEV.periode(C.semesterAktif), sa = C.semester.find(x => x.id === C.semesterAktif); return ps && sa ? ` Periode pengisian ${esc(sa.label)}: <b>${esc(ps.label)}</b>.` : ""; })()}</li>
         <li>Rasio dosen tetap terhadap mahasiswa: rentang ideal 1:27 s.d. 1:30 (capaian 100%); di luar rentang itu peringatan mengikuti skala capaian.</li>
         <li>Kehadiran mahasiswa: kuning &lt; ${A.kehadiranMhs}%, merah &lt; ${A.kehadiranMhsKritis}%.</li>
         ${Object.values(T).map(t => `<li>${t.kode} ${t.label}: ${t.satuan === "1:n" ? "1:" + t.target : t.target + (t.satuan === "%" ? "%" : " " + t.satuan)}</li>`).join("")}

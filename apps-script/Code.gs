@@ -42,11 +42,12 @@ const PIN_STANDAR = "123456";
 /* Semester yang sudah diarsipkan: isian tidak dapat diubah lagi (data laporan terkunci). */
 const SEMESTER_TERKUNCI = ["genap-2025-2026"];
 
-/* Periode pengisian: semester Ganjil 1 Juli s.d. 15 Januari; semester Genap 1 Januari s.d. 15 Juli (waktu Makassar).
+/* Periode pengisian (ditetapkan Kapusbangdik, 19 Desember 2026): semester Ganjil 1 Agustus s.d. 4 Januari;
+ * semester Genap 1 Februari s.d. 4 Agustus (waktu Makassar).
  * Di luar periode, penyimpanan isian ditolak; perbaikan data sesudahnya melalui usulan koreksi. */
 function periodeSemester_(sem) {
   const m = /^(ganjil|genap)-(\d{4})-(\d{4})$/.exec(String(sem || "")); if (!m) return null;
-  return m[1] === "ganjil" ? { mulai: m[2] + "-07-01", batas: m[3] + "-01-15" } : { mulai: m[3] + "-01-01", batas: m[3] + "-07-15" };
+  return m[1] === "ganjil" ? { mulai: m[2] + "-08-01", batas: m[3] + "-01-04" } : { mulai: m[3] + "-02-01", batas: m[3] + "-08-04" };
 }
 
 /* ---------------- setup awal ---------------- */

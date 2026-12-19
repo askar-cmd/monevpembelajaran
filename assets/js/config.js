@@ -23,7 +23,7 @@ window.MONEV_CONFIG = {
 
   semester: [
     { id: "genap-2025-2026", label: "Genap 2025/2026", ta: "2025/2026", jenis: "Genap", status: "arsip", mulaiPengisian: "2026-01-01", batasPengisian: "2026-07-15" },
-    { id: "ganjil-2026-2027", label: "Ganjil 2026/2027", ta: "2026/2027", jenis: "Ganjil", status: "dibuka", mulaiPengisian: "2026-07-01", batasPengisian: "2027-01-04" }
+    { id: "ganjil-2026-2027", label: "Ganjil 2026/2027", ta: "2026/2027", jenis: "Ganjil", status: "dibuka", mulaiPengisian: "2026-08-01", batasPengisian: "2027-01-04" }
   ],
 
   jurusan: [
