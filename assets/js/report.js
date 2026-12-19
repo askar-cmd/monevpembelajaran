@@ -55,7 +55,7 @@
         "Memantau capaian indikator kinerja yang relevan dengan proses belajar mengajar (IKM 17.3.x RSB/Renstra 2026).",
         "Mengidentifikasi kendala, peringatan dini, dan rekomendasi tindak lanjut untuk pengambilan keputusan pimpinan."]),
       B.h2("1.3 Dasar Acuan"),
-      B.ul(["Peraturan Menteri Pendidikan, Kebudayaan, Riset, dan Teknologi Nomor 53 Tahun 2023 tentang Penjaminan Mutu Pendidikan Tinggi.",
+      B.ul(["Peraturan Menteri Pendidikan Tinggi, Sains, dan Teknologi Nomor 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi.",
         "Rencana Strategis Bisnis (RSB) BLU Poltekkes Kemenkes Makassar dan Bahan Laporan Kinerja (LKJ) Tahun 2026.",
         "Format Monitoring Pembelajaran Program Studi yang ditetapkan Pusat Pengembangan Pendidikan."]),
       B.h2("1.4 Metode"),
