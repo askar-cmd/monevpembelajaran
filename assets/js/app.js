@@ -653,7 +653,7 @@
         ${Object.values(T).map(t => `<li>${t.kode} ${t.label}: ${t.satuan === "1:n" ? "1:" + t.target : t.target + (t.satuan === "%" ? "%" : " " + t.satuan)}</li>`).join("")}
       </ul></div>
       <div class="card"><h3>Dasar acuan</h3><ul class="clean">
-        <li>Permendiktisaintek No. 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi (SN Dikti dan siklus PPEPP), yang mencabut Permendikbudristek No. 53 Tahun 2023.</li>
+        <li>Permendiktisaintek No. 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi (SN Dikti dan siklus PPEPP) sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026. Peraturan ini mencabut Permendikbudristek No. 53 Tahun 2023.</li>
         <li>Rencana Strategis Bisnis (RSB) BLU Poltekkes Kemenkes Makassar dan Bahan LKJ 2026 (IKM 17.3.x).</li>
         <li>Format Monitoring Pembelajaran TA 2025/2026 (Pusbangdik), dikembangkan menjadi Bagian A–M.</li>
         <li>Komponen minimal RPS (butir 1–9 telaah RPS): rumusan Permendikbud No. 3 Tahun 2020 Pasal 12 ayat (3), yang telah dicabut oleh Permendikbudristek No. 53 Tahun 2023; dipakai sebagai acuan format dan perlu dicocokkan dengan Panduan Penyusunan Kurikulum Pendidikan Tinggi Edisi V (Ditjen Diktiristek, 2024).</li></ul></div>
