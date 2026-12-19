@@ -9,7 +9,7 @@ Aplikasi web untuk monitoring dan evaluasi pembelajaran di 20 program studi
 - **Dashboard Institusi (20 program studi)**: filter semester, jenjang (D-III / Sarjana Terapan / Profesi), dan jurusan; KPI agregat; grafik; peringatan dini; peta kendala; rekomendasi per tema.
 - **Pejabat**: pencatatan pergantian Ketua Program Studi/Ketua Jurusan beserta riwayat dan SK, tanpa mengubah laporan semester yang telah diarsipkan.
 - **Dashboard Program Studi**: rincian satu program studi, perbandingan dengan semester lalu, catatan verifikasi data, dan catatan/arahan pimpinan.
-- **Pengisian Instrumen**: formulir untuk Ketua Program Studi (Bagian A–J sesuai format Pusbangdik, ditambah K–M baru), simpan otomatis, *unduh template Excel dan import dari Excel* (Bagian B dan C), dan validasi sebelum kirim final.
+- **Pengisian Instrumen**: formulir untuk Ketua Program Studi (Bagian A–J sesuai format Pusbangdik, ditambah K–M baru), simpan otomatis, *unduh template Excel dan import dari Excel* untuk setiap tabel isian (Bagian B, C, D, E, H, J, K), dan validasi sebelum kirim final.
 - **Laporan dan Ekspor**: laporan per program studi (**DOCX & PDF**), per jenjang (**DOCX**), dan keseluruhan (**DOCX**), serta ekspor CSV/JSON.
 
 Aplikasi berupa halaman statis (HTML/CSS/JS tanpa *build step*) yang bisa di-*deploy*

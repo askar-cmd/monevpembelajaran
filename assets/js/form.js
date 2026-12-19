@@ -124,7 +124,7 @@
     return `<div class="tbl-wrap"><table class="tbl-edit"><thead><tr><th style="width:36px">No</th>${cols.map(c => `<th style="${c.w ? "width:" + c.w : ""}">${c.l}</th>`).join("")}<th style="width:40px"></th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td class="c">${i + 1}</td>${cols.map(c => `<td>${cell(c, r, i)}</td>`).join("")}<td><button class="btn sm danger" data-del="${key}" data-i="${i}" title="Hapus baris">×</button></td></tr>`).join("") || `<tr><td colspan="${cols.length + 2}" class="muted c">Belum ada baris.</td></tr>`}</tbody></table></div>
       <div class="row" style="margin-top:8px"><button class="btn sm ghost" data-add="${key}">+ Tambah baris</button>
-      ${opts.paste ? `<button class="btn sm ghost" data-tpl="${key}">Unduh template Excel</button><button class="btn sm ghost" data-imp="${key}">Import dari Excel</button>` : ""}${opts.extra || ""}</div>`;
+      ${opts.impor === false ? "" : `<button class="btn sm ghost" data-tpl="${key}">Unduh template Excel</button><button class="btn sm ghost" data-imp="${key}">Import dari Excel</button>`}${opts.extra || ""}</div>`;
   }
   const COLS = {
     dosen: [{ k: "mk", l: "Mata kuliah", ph: "Nama mata kuliah (semester/kelas)" }, { k: "dosen", l: "Dosen pengampu", ph: "Pisahkan dengan ;" }, { k: "p", l: "Kehadiran (%)", type: "num", max: 100, w: "90px" }, { k: "ket", l: "Keterangan / kendala" }],
@@ -215,9 +215,9 @@
         <span class="hint">Nama dan NIP diambil dari menu Pejabat sesuai tanggal pengisian. Perubahan di sini hanya berlaku untuk isian semester ini; isian semester yang telah diarsipkan tidak berubah.</span></div>`, false, true)}
 
       ${sec("B", "Kehadiran Dosen dalam Perkuliahan", "Rekapitulasi per mata kuliah dari presensi SIAKAD (pertemuan terlaksana ÷ pertemuan terjadwal × 100). Isi seluruh mata kuliah semester ini.",
-        tableEditor("dosen", COLS.dosen, { paste: true }) + bukti("B"))}
+        tableEditor("dosen", COLS.dosen) + bukti("B"))}
       ${sec("C", "Kehadiran Mahasiswa dan Prestasi", "Rata-rata persentase kehadiran mahasiswa per mata kuliah. Ambang pembinaan &lt; " + C.ambang.kehadiranMhs + "%.",
-        tableEditor("mhs", COLS.mhs, { paste: true, extra: `<button class="btn sm ghost" id="copyMk">Salin daftar mata kuliah dari Bagian B</button>` }) + bukti("C") +
+        tableEditor("mhs", COLS.mhs, { extra: `<button class="btn sm ghost" id="copyMk">Salin daftar mata kuliah dari Bagian B</button>` }) + bukti("C") +
         `<h3 style="margin-top:16px">Rekapitulasi prestasi mahasiswa</h3>` + tableEditor("prestasi", COLS.prestasi) + bukti("prestasi"))}
       ${sec("D", "Ketaatan Pembayaran UKT", "Isi jumlah mahasiswa dan jumlah yang sudah lunas; persentase dihitung otomatis.",
         tableEditor("ukt", COLS.ukt) + `<p class="hint" id="uktCalc"></p>` + bukti("D"))}
@@ -433,15 +433,36 @@
   /* ---------- Import data dari Excel ----------
    * Ketua Program Studi mengunduh template Excel (berisi baris yang sudah ada di formulir), mengisinya di Excel,
    * lalu mengimpornya. Kolom dikenali dari judul kolom pada baris judul, sehingga urutan kolom boleh berubah.
+   * Berlaku untuk semua tabel berbentuk baris pada formulir (Bagian B, C, D, E, H, J, K).
    * Hasil import hanya mengisi formulir; data baru tersimpan ke server setelah Simpan draf / Kirim versi final. */
-  const NAMA_BAGIAN = { dosen: "Bagian B - Kehadiran Dosen", mhs: "Bagian C - Kehadiran Mahasiswa" };
+  const NAMA_BAGIAN = {
+    dosen: "Bagian B - Kehadiran Dosen", mhs: "Bagian C - Kehadiran Mahasiswa", prestasi: "Bagian C - Prestasi Mahasiswa",
+    ukt: "Bagian D - Pembayaran UKT", retensi: "Bagian E - Retensi Mahasiswa", ipk: "Bagian H - IPS, IPK, dan Try Out/Uji Kompetensi",
+    rekomendasi: "Bagian J - Rekomendasi", tindakLanjut: "Bagian K - Tindak Lanjut Rekomendasi"
+  };
+  const BERKAS_BAGIAN = {
+    dosen: "BagianB_KehadiranDosen", mhs: "BagianC_KehadiranMahasiswa", prestasi: "BagianC_PrestasiMahasiswa", ukt: "BagianD_PembayaranUKT",
+    retensi: "BagianE_Retensi", ipk: "BagianH_IPS_IPK_TryOut", rekomendasi: "BagianJ_Rekomendasi", tindakLanjut: "BagianK_TindakLanjut"
+  };
+  const SATU_BARIS = {
+    dosen: "satu mata kuliah", mhs: "satu mata kuliah", prestasi: "satu prestasi mahasiswa", ukt: "satu tingkat/angkatan",
+    retensi: "satu tingkat/angkatan", ipk: "satu tingkat/angkatan", rekomendasi: "satu permasalahan beserta rekomendasinya",
+    tindakLanjut: "satu rekomendasi semester sebelumnya"
+  };
+  /* kolom angka tanpa batas atas adalah jumlah orang, sehingga wajib bilangan bulat */
+  const kolomJumlah = c => c.type === "num" && !c.max;
+  /* pemeriksaan antarkolom per tabel */
+  const CEK_BARIS = {
+    ukt: (o, nb) => o.jumlah !== "" && o.lunas !== "" && +o.lunas > +o.jumlah ? `Baris ${nb}: jumlah lunas (${o.lunas}) melebihi jumlah mahasiswa (${o.jumlah}).` : ""
+  };
   const XL_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const xmlEsc = v => String(v === null || v === undefined ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const huruf = i => { let n = i + 1, t = ""; while (n) { const m = (n - 1) % 26; t = String.fromCharCode(65 + m) + t; n = Math.floor((n - 1) / 26); } return t; };
   const normJudul = t => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
   async function unduhTemplate(key, p) {
     const cols = COLS[key], ada = F[key].filter(r => cols.some(c => String(r[c.k] ?? "").trim() !== ""));
-    const lebar = cols.map(c => c.type === "num" ? 16 : c.k === "mk" ? 46 : c.k === "dosen" ? 42 : 40);
+    const lebar = cols.map(c => c.type === "num" ? 16 : c.type === "select" ? 22 : c.type === "area" ? 60 : c.type === "url" ? 40 : c.k === "mk" ? 46 : c.k === "dosen" ? 42 : 32);
+    const pilihan = c => c.opts.filter(o => String(o) !== "");
     const sel = (ref, v, st) => typeof v === "number" && isFinite(v) ? `<c r="${ref}" s="${st}"><v>${v}</v></c>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
     const nBaris = Math.max(ada.length + 30, 60);
     let rows = `<row r="1" ht="30" customHeight="1">${cols.map((c, j) => sel(huruf(j) + "1", c.l, 1)).join("")}</row>`;
@@ -449,13 +470,19 @@
       const r = ada[i] || {};
       rows += `<row r="${i + 2}">${cols.map((c, j) => { let v = r[c.k] ?? ""; if (c.type === "num" && v !== "" && isFinite(+v)) v = +v; return sel(huruf(j) + (i + 2), v, c.type === "num" ? 3 : 2); }).join("")}</row>`;
     }
-    const lembar1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews><cols>${lebar.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    /* daftar pilihan (dropdown) untuk kolom pilihan, misalnya Tingkat prestasi dan Status tindak lanjut */
+    const dv = cols.map((c, j) => c.type === "select" ? `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Pilihan tidak tersedia" error="Pilih salah satu: ${xmlEsc(pilihan(c).join(", "))}" sqref="${huruf(j)}2:${huruf(j)}${nBaris + 1}"><formula1>"${xmlEsc(pilihan(c).join(","))}"</formula1></dataValidation>` : "").filter(Boolean);
+    const lembar1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews><cols>${lebar.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>${dv.length ? `<dataValidations count="${dv.length}">${dv.join("")}</dataValidations>` : ""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    const langkah = ["Isi data pada lembar \"Isian\" mulai baris ke-2. Jangan mengubah teks judul kolom pada baris ke-1.",
+      "Satu baris untuk " + SATU_BARIS[key] + ". Baris yang sudah ada di formulir aplikasi ikut tercantum dan boleh diperbaiki.",
+      ...cols.filter(c => c.type === "num").map(c => "Kolom \"" + c.l + "\" diisi " + (kolomJumlah(c) ? "bilangan bulat (jumlah orang), contoh 0 atau 25." : "angka saja antara 0 dan " + c.max + (c.max === 100 ? ", tanpa tanda %, contoh 95 atau 92,5." : ", contoh 3,45."))),
+      ...cols.filter(c => c.type === "select").map(c => "Kolom \"" + c.l + "\" dipilih dari daftar: " + pilihan(c).join(", ") + "."),
+      ...cols.filter(c => c.type === "url").map(c => "Kolom \"" + c.l + "\" diisi tautan lengkap yang diawali https://, contoh tautan Google Drive."),
+      ...(key === "ukt" ? ["Jumlah lunas tidak boleh melebihi jumlah mahasiswa."] : []),
+      "Simpan berkas (format .xlsx), lalu di aplikasi tekan \"Import dari Excel\" pada " + NAMA_BAGIAN[key] + " dan pilih berkas ini.",
+      "Periksa pratinjau, tekan \"Terapkan ke formulir\", lalu tekan Simpan draf agar data tersimpan di server."];
     const petunjuk = [["Template Import " + NAMA_BAGIAN[key]], ["Program studi: " + p.nama + " | Semester: " + ((Data.semester(sem) || {}).label || sem)], [""],
-      ["Cara mengisi:"], ["1. Isi data pada lembar \"Isian\" mulai baris ke-2. Jangan mengubah teks judul kolom pada baris ke-1."],
-      ["2. Satu baris untuk satu mata kuliah. Baris yang sudah ada di formulir aplikasi ikut tercantum dan boleh diperbaiki."],
-      ...cols.filter(c => c.type === "num").map(c => ["3. Kolom \"" + c.l + "\" diisi angka saja" + (c.max ? " antara 0 dan " + c.max : "") + ", tanpa tanda %, contoh 95 atau 92,5."]),
-      ["4. Simpan berkas (format .xlsx), lalu di aplikasi tekan \"Import dari Excel\" pada " + NAMA_BAGIAN[key] + " dan pilih berkas ini."],
-      ["5. Periksa pratinjau, tekan \"Terapkan ke formulir\", lalu tekan Simpan draf agar data tersimpan di server."]];
+      ["Cara mengisi:"], ...langkah.map((t, i) => [(i + 1) + ". " + t])];
     const lembar2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>${petunjuk.map((r, i) => `<row r="${i + 1}">${sel("A" + (i + 1), r[0], i === 0 ? 4 : 5)}</row>`).join("")}</sheetData></worksheet>`;
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="13"/><color rgb="FF00695C"/><name val="Arial"/></font></fonts>
@@ -478,7 +505,7 @@
     zip.file("xl/worksheets/sheet1.xml", lembar1);
     zip.file("xl/worksheets/sheet2.xml", lembar2);
     const blob = await zip.generateAsync({ type: "blob", mimeType: XL_MIME });
-    M.download(`Template_${key === "dosen" ? "BagianB_KehadiranDosen" : "BagianC_KehadiranMahasiswa"}_${p.kode || pid}_${sem}.xlsx`, blob, XL_MIME);
+    M.download(`Template_${BERKAS_BAGIAN[key] || key}_${p.kode || pid}_${sem}.xlsx`, blob, XL_MIME);
     M.toast("Template Excel diunduh. Isi lembar \"Isian\", lalu tekan Import dari Excel.", 5000);
   }
   /* membaca lembar "Isian" (atau lembar pertama) dari berkas .xlsx menjadi larik baris berisi teks/angka */
@@ -549,10 +576,22 @@
           if (!isFinite(n)) { galat.push(`Baris ${nBaris}, kolom "${c.l}": "${v}" bukan angka.`); o[c.k] = ""; return; }
           /* sel berformat persen di Excel tersimpan sebagai pecahan (95% = 0,95) */
           if (typeof v === "number" && c.max === 100 && n > 0 && n <= 1) { n = Math.round(n * 10000) / 100; catatan.push(nBaris); }
-          if (n < 0 || (c.max && n > c.max)) galat.push(`Baris ${nBaris}, kolom "${c.l}": ${fmt(n, 2)} di luar rentang 0 sampai ${c.max}.`);
+          if (n < 0 || (c.max && n > c.max)) galat.push(`Baris ${nBaris}, kolom "${c.l}": ${fmt(n, 2)} di luar rentang 0 sampai ${c.max || "tak terbatas"}.`);
+          else if (kolomJumlah(c) && !Number.isInteger(n)) galat.push(`Baris ${nBaris}, kolom "${c.l}": ${fmt(n, 2)} harus bilangan bulat.`);
           o[c.k] = String(Math.round(n * 100) / 100);
+        } else if (c.type === "select") {
+          const t = String(v ?? "").trim();
+          if (t === "") { o[c.k] = c.opts[0]; return; }
+          const cocok = c.opts.find(x => normJudul(x) === normJudul(t));
+          if (cocok === undefined) { galat.push(`Baris ${nBaris}, kolom "${c.l}": "${t}" bukan pilihan yang tersedia (${c.opts.filter(x => x !== "").join(", ")}).`); o[c.k] = c.opts[0]; }
+          else o[c.k] = cocok;
+        } else if (c.type === "url") {
+          const t = String(v ?? "").trim();
+          if (t !== "" && !/^https?:\/\/\S+$/i.test(t)) galat.push(`Baris ${nBaris}, kolom "${c.l}": tautan harus diawali https://.`);
+          o[c.k] = t;
         } else o[c.k] = String(v ?? "").trim();
       });
+      const cek = CEK_BARIS[key] && CEK_BARIS[key](o, nBaris); if (cek) galat.push(cek);
       rows.push(o);
     });
     if (!rows.length) return M.toast("Lembar Isian belum berisi data di bawah baris judul.", 6000);
