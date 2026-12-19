@@ -148,6 +148,13 @@ Agar evaluasi lebih akuntabel, format Genap 2025/2026 dikembangkan sebagai berik
 - Konfigurasi di `config.js`: `rps.templateObeUrl` (tautan templat), `rps.batasPenyetoran` (batas per semester), `sksMinimal` (acuan, wajib diverifikasi).
 - **Aktivasi server**: tempel `Code.gs` baru → jalankan fungsi `izinkanDrive` sekali (izin Google Drive; membuat folder "Monev Pembelajaran — Berkas RPS" serta sheet Dosen, MataKuliah, RPS, dan Kurikulum) → Terapkan → Kelola deployment → Versi baru. Langkah rinci: `docs/PANDUAN_DEPLOY_RPS_KURIKULUM.md`.
 
+## 7b. Pedoman dan Formulir (Desember 2026)
+
+- Menu **Pedoman dan Formulir** (`assets/js/dokumen.js`, rute `#/dokumen`): semua pengguna yang sudah masuk (dosen, Ketua Program Studi, Ketua Jurusan, pimpinan) melihat dan mengunduh dokumen acuan per kategori (Pedoman, Formulir, Lainnya).
+- Hanya **Kapusbangdik** (atau kunci admin) yang dapat menambah, mengubah, menyembunyikan, mengurutkan, dan menghapus dokumen; hak ini diperiksa di server (`postDokumen_` di `Code.gs`).
+- Data di sheet `PedomanFormulir`; berkas (PDF/Word/Excel/PowerPoint, maks. 10 MB) di Google Drive akun pemilik skrip, subfolder **Pedoman dan Formulir** pada folder **Monev Pembelajaran — Berkas RPS**, tidak dibagikan publik dan diunduh melalui aplikasi. Dokumen juga boleh berupa tautan `https://`. Menghapus dokumen memindahkan berkasnya ke Sampah Drive.
+- Sheet dan subfolder dibuat otomatis saat dokumen pertama disimpan; tidak ada izin Google baru.
+
 ## 8. Target dan ambang
 
 Target KPI pada `config.js` (Uji Kompetensi 95,51%, tepat waktu 100%, rasio 1:28, Bahasa Inggris 10,31%,

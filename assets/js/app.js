@@ -86,6 +86,7 @@
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(5, 0, ["#/koreksi", "Koreksi Data"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(6, 0, ["#/kontrol", "Kontrol Catatan"]);
     if (sesNav && !isDosen && Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/pengumuman", "Pengumuman"]);
+    if (Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/dokumen", "Pedoman dan Formulir"]);
     $("#nav").innerHTML = links.map(([h, t]) => `<a href="${h}" class="${route.startsWith(h.slice(1)) ? "on" : ""}">${t}</a>`).join("");
     const who = ses ? (ses.role === "prodi" ? (Data.prodi(ses.prodiId) || {}).nama : (ses.jabatan || "Pimpinan")) : (Api.enabled() ? "Belum masuk" : "Mode lokal");
     $("#user").innerHTML = `<span title="${esc(ses && ses.nama ? ses.nama + " — " + who : who)}">${esc(who)}</span>${ses ? `<button id="btnOut">Keluar</button>` : Api.enabled() ? `<button id="btnIn">Masuk</button>` : ""}`;
@@ -617,6 +618,11 @@
         <li>Kurikulum baru tidak menghapus kurikulum lama; centang "kurikulum yang sedang berlaku" agar rekap memakai kurikulum yang benar.</li>
         <li>Ketua Jurusan dan pimpinan menelaah rekap dan memberi catatan pada tombol <b>Rincian</b>.</li>
       </ol></div>
+      <div class="card"><h3>Pedoman dan Formulir (semua pengguna)</h3><ol>
+        <li>Menu <b>Pedoman dan Formulir</b> berisi dokumen acuan dari Pusbangdik, misalnya Pedoman Penyelenggaraan Pendidikan, Form RPS, dan Form Kontrak Kuliah, dikelompokkan per kategori.</li>
+        <li>Masuk dengan NIP (pejabat) atau NIDN (dosen), lalu tekan <b>Unduh</b> atau <b>Buka tautan</b> pada dokumen yang diperlukan. Kotak <b>Cari dokumen</b> membantu menemukan dokumen dengan cepat.</li>
+        <li><b>Kapusbangdik</b> menambah dokumen dengan <b>Tambah dokumen</b> (unggah PDF, Word, Excel, atau PowerPoint maks. 10 MB, atau tempel tautan), serta mengubah, menyembunyikan, mengurutkan (▲ ▼), dan menghapusnya.</li>
+      </ol></div>
       <div class="card"><h3>Untuk Pimpinan / Pusbangdik</h3><ol>
         <li>Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, dan Kepala Pusat Pengembangan Pendidikan masuk dengan <b>NIP</b> dan <b>PIN</b>.</li>
         <li><b>Dashboard 20 Program Studi</b>: filter menurut semester, jenjang (D-III / Sarjana Terapan / Profesi), dan jurusan.</li>
@@ -763,6 +769,7 @@
     if (a === "pengumuman") return window.MONEV_PENGUMUMAN.view();
     if (a === "rps") return window.MONEV_RPS.view(b || "rps");
     if (a === "kurikulum") return window.MONEV_KURIKULUM.view();
+    if (a === "dokumen") return window.MONEV_DOKUMEN.view();
     if (a === "panduan") return viewPanduan();
     return viewDasbor();
   }

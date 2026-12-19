@@ -193,7 +193,7 @@ const MIME_RPS = ["application/pdf", "application/vnd.openxmlformats-officedocum
  * dan menyiapkan sheet Dosen, MataKuliah, RPS, dan Kurikulum (bila belum ada). Aman dijalankan ulang. */
 function izinkanDrive() {
   const f = folderRps_();
-  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["KontrakKuliah", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM]].forEach(x => {
+  [["Dosen", KOLOM_DOSEN], ["MataKuliah", KOLOM_MK], ["RPS", KOLOM_RPS], ["KontrakKuliah", KOLOM_RPS], ["Kurikulum", KOLOM_KURIKULUM], ["PedomanFormulir", KOLOM_DOKUMEN]].forEach(x => {
     const sh = lembar_(x[0], x[1]);
     if (x[0] === "Dosen") sh.getRange("A:A").setNumberFormat("@"); // NIDN berawalan 0 tidak boleh hilang
   });
@@ -339,7 +339,135 @@ function simpanBerkas_(f, folder, namaDasar) {
   return { id: file.getId(), nama: nama, mime: mime, waktu: new Date().toISOString() };
 }
 
+/* ================================================================
+ * PEDOMAN DAN FORMULIR (Desember 2026)
+ * ----------------------------------------------------------------
+ * Kapusbangdik menambah, mengubah, menyembunyikan, mengurutkan, dan menghapus dokumen acuan (mis. Pedoman
+ * Penyelenggaraan Pendidikan, Form RPS, Form Kontrak Kuliah). Semua pengguna yang sudah masuk (dosen, Ketua
+ * Program Studi, Ketua Jurusan, pimpinan) dapat melihat daftar dan mengunduhnya.
+ * Sheet "PedomanFormulir": satu baris per dokumen. Berkas disimpan di subfolder "Pedoman dan Formulir" pada folder
+ * "Monev Pembelajaran — Berkas RPS" (Drive akun pemilik skrip, tidak dibagikan publik); diunduh melalui aplikasi.
+ * Sebagai ganti berkas, dokumen boleh berupa tautan https (mis. tautan Google Drive yang sudah dibagikan).
+ * Hak tulis diperiksa di server (kapusbangdik_), bukan hanya disembunyikan di tampilan.
+ * ================================================================ */
+const KOLOM_DOKUMEN = ["id", "kategori", "judul", "keterangan", "fileId", "fileNama", "fileMime", "ukuran", "tautan", "urutan", "aktif", "diunggah", "diubah", "oleh"];
+const KATEGORI_DOKUMEN = ["Pedoman", "Formulir", "Lainnya"];
+const MAKS_BERKAS_DOKUMEN = 10 * 1024 * 1024; // 10 MB
+const MIME_DOKUMEN = {
+  "application/pdf": "pdf", "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx"
+};
+function folderDokumen_() { return subfolder_(folderRps_(), "Pedoman dan Formulir"); }
+function bacaDokumen_() {
+  const v = lembar_("PedomanFormulir", KOLOM_DOKUMEN).getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) {
+    const r = v[i]; if (!r[0]) continue;
+    out.push({ id: String(r[0]), kategori: String(r[1] || "Lainnya"), judul: String(r[2] || ""), keterangan: String(r[3] || ""), fileId: String(r[4] || ""), fileNama: String(r[5] || ""),
+      fileMime: String(r[6] || ""), ukuran: Number(r[7]) || 0, tautan: String(r[8] || ""), urutan: Number(r[9]) || 0, aktif: String(r[10]).toUpperCase() !== "FALSE",
+      diunggah: iso_(r[11]), diubah: iso_(r[12]), oleh: String(r[13] || ""), baris: i + 1 });
+  }
+  return out;
+}
+function tulisDokumen_(x) {
+  const sh = lembar_("PedomanFormulir", KOLOM_DOKUMEN);
+  const row = [x.id, x.kategori, x.judul, x.keterangan, x.fileId, x.fileNama, x.fileMime, x.ukuran, x.tautan, x.urutan, x.aktif, x.diunggah, x.diubah, x.oleh];
+  if (x.baris) sh.getRange(x.baris, 1, 1, row.length).setValues([row]);
+  else { sh.appendRow(row); x.baris = sh.getLastRow(); }
+}
+/* urut: kategori (sesuai KATEGORI_DOKUMEN), lalu nomor urut, lalu judul */
+function urutDokumen_(list) {
+  const ki = k => { const i = KATEGORI_DOKUMEN.indexOf(k); return i < 0 ? 99 : i; };
+  return list.sort((a, b) => ki(a.kategori) - ki(b.kategori) || a.urutan - b.urutan || a.judul.localeCompare(b.judul));
+}
+/* pengguna yang sudah masuk dengan kredensial sah: pimpinan/Ketua Jurusan/admin, Ketua Program Studi, atau dosen */
+function penggunaSah_(q) {
+  if (manajemen_(q)) return true;
+  if (q.prodiId && checkPin_(q.prodiId, q.pin, q.nip)) return true;
+  return !!dosenAuth_(q.nip, q.pin);
+}
+const tautanSah_ = s => /^https:\/\/[^\s"'<>]{4,1500}$/i.test(String(s || "").trim());
+function dokumenUntukKlien_(x) { const y = tanpaBaris_(x); delete y.fileId; y.adaBerkas = !!x.fileId; return y; }
+
+function getDokumen_(p) {
+  if (p.action === "dokumenList") {
+    if (!penggunaSah_(p)) return { ok: false, error: "Silakan masuk terlebih dahulu" };
+    const kelola = !!kapusbangdik_(p);
+    const data = urutDokumen_(bacaDokumen_()).filter(x => kelola || x.aktif).map(dokumenUntukKlien_);
+    return { ok: true, kelola: kelola, kategori: KATEGORI_DOKUMEN, data: data };
+  }
+  if (p.action === "dokumenBerkas") {
+    if (!penggunaSah_(p)) return { ok: false, error: "Silakan masuk terlebih dahulu" };
+    const x = bacaDokumen_().find(r => r.id === String(p.id || ""));
+    if (!x || !x.fileId || (!x.aktif && !kapusbangdik_(p))) return { ok: false, error: "Dokumen tidak ditemukan" };
+    const b = DriveApp.getFileById(x.fileId).getBlob();
+    return { ok: true, nama: x.fileNama, mime: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) };
+  }
+  return null;
+}
+
+function postDokumen_(b) {
+  if (["dokumenSimpan", "dokumenHapus", "dokumenGeser"].indexOf(b.action) < 0) return null;
+  const k = kapusbangdik_(b);
+  if (!k) return { ok: false, error: "Pengelolaan pedoman dan formulir hanya oleh Kapusbangdik" };
+  const semua = bacaDokumen_(), now = new Date().toISOString(), oleh = k.jabatan || "Kapusbangdik";
+  if (b.action === "dokumenSimpan") {
+    let x = b.id ? semua.find(r => r.id === String(b.id)) : null;
+    if (b.id && !x) return { ok: false, error: "Dokumen tidak ditemukan" };
+    const judul = String(b.judul || "").trim().slice(0, 200), keterangan = String(b.keterangan || "").trim().slice(0, 500);
+    const kategori = KATEGORI_DOKUMEN.indexOf(b.kategori) >= 0 ? b.kategori : "";
+    if (judul.length < 3) return { ok: false, error: "Judul dokumen wajib diisi" };
+    if (!kategori) return { ok: false, error: "Pilih kategori dokumen" };
+    const tautan = String(b.tautan || "").trim();
+    if (tautan && !tautanSah_(tautan)) return { ok: false, error: "Tautan harus diawali https://" };
+    const f = b.file && b.file.base64 ? b.file : null;
+    if (!x) {
+      const urutan = semua.filter(r => r.kategori === kategori).reduce((m, r) => Math.max(m, r.urutan), 0) + 1;
+      x = { id: "D" + Utilities.formatDate(new Date(), "Asia/Makassar", "yyMMddHHmmss") + Math.floor(Math.random() * 900 + 100), fileId: "", fileNama: "", fileMime: "", ukuran: 0, urutan: urutan, aktif: true, diunggah: now };
+    } else if (x.kategori !== kategori) x.urutan = semua.filter(r => r.kategori === kategori && r.id !== x.id).reduce((m, r) => Math.max(m, r.urutan), 0) + 1;
+    if (!f && !tautan && !x.fileId) return { ok: false, error: "Pilih berkas untuk diunggah, atau isi tautan dokumen" };
+    let fileLama = "";
+    if (f) {
+      const mime = String(f.mime || ""), ext = MIME_DOKUMEN[mime];
+      if (!ext) return { ok: false, error: "Berkas harus PDF, Word, Excel, atau PowerPoint" };
+      const bytes = Utilities.base64Decode(String(f.base64));
+      if (!bytes.length) return { ok: false, error: "Berkas kosong" };
+      if (bytes.length > MAKS_BERKAS_DOKUMEN) return { ok: false, error: "Ukuran berkas melebihi 10 MB" };
+      const dasar = String(f.nama || judul).replace(/\.[^.]+$/, "").replace(/[^\w .()-]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 100) || "Dokumen";
+      const nama = dasar + "." + ext;
+      const file = folderDokumen_().createFile(Utilities.newBlob(bytes, mime, nama));
+      fileLama = x.fileId;
+      Object.assign(x, { fileId: file.getId(), fileNama: nama, fileMime: mime, ukuran: bytes.length, diunggah: now });
+    }
+    Object.assign(x, { kategori: kategori, judul: judul, keterangan: keterangan, tautan: tautan, aktif: b.aktif === false ? false : (b.aktif === true ? true : x.aktif), diubah: now, oleh: oleh });
+    /* dokumen bertautan tanpa berkas baru: berkas lama dilepas bila Kapusbangdik memilih memakai tautan saja */
+    if (!f && tautan && b.hapusBerkas && x.fileId) { fileLama = x.fileId; Object.assign(x, { fileId: "", fileNama: "", fileMime: "", ukuran: 0 }); }
+    tulisDokumen_(x);
+    if (fileLama) { try { DriveApp.getFileById(fileLama).setTrashed(true); } catch (e) { /* berkas lama sudah tidak ada */ } }
+    log_(b.id ? "dokumen-ubah" : "dokumen-tambah", "", "", x.id + " " + judul);
+    return { ok: true, data: dokumenUntukKlien_(x) };
+  }
+  const x = semua.find(r => r.id === String(b.id || ""));
+  if (!x) return { ok: false, error: "Dokumen tidak ditemukan" };
+  if (b.action === "dokumenHapus") {
+    lembar_("PedomanFormulir", KOLOM_DOKUMEN).deleteRow(x.baris);
+    if (x.fileId) { try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) { /* berkas sudah tidak ada */ } }
+    log_("dokumen-hapus", "", "", x.id + " " + x.judul);
+    return { ok: true };
+  }
+  /* dokumenGeser: tukar urutan dengan dokumen sebelum/sesudahnya dalam kategori yang sama */
+  const satu = urutDokumen_(semua.filter(r => r.kategori === x.kategori));
+  satu.forEach((r, i) => r.urutan = i + 1); // rapikan nomor urut lebih dulu
+  const i = satu.findIndex(r => r.id === x.id), j = b.arah === "naik" ? i - 1 : i + 1;
+  if (j < 0 || j >= satu.length) return { ok: true };
+  const t = satu[i].urutan; satu[i].urutan = satu[j].urutan; satu[j].urutan = t;
+  const sh = lembar_("PedomanFormulir", KOLOM_DOKUMEN);
+  satu.forEach(r => sh.getRange(r.baris, 10).setValue(r.urutan));
+  return { ok: true };
+}
+
 function getModul_(p) {
+  const gd = getDokumen_(p); if (gd) return gd;
   if (p.action === "dosenList") {
     const g = pengelolaDosen_(p); if (!g) return { ok: false, error: "Akses ditolak" };
     const data = bacaDosen_().filter(d => !g.jurusan || jurusanHomebase_(d.homebase) === g.jurusan).map(d => ({ nidn: d.nip, nama: d.nama, homebase: d.homebase, aktif: d.aktif, pinAwal: d.pin === PIN_DOSEN }));
@@ -389,6 +517,7 @@ function getModul_(p) {
 }
 
 function postModul_(b) {
+  const pd = postDokumen_(b); if (pd) return pd;
   if (b.action === "dosenSimpan") {
     /* data: satu atau banyak { nidn, nama, homebase (nama jurusan atau prodiId), aktif } */
     const g = pengelolaDosen_(b); if (!g) return { ok: false, error: "Pendaftaran dosen hanya oleh Kapusbangdik, Ketua Jurusan, atau Ketua Program Studi" };
