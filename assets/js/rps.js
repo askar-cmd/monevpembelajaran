@@ -2,7 +2,7 @@
  * MONEV RPS — unggahan RPS oleh dosen, telaah Ketua Program Studi,
  * pemantauan Ketua Jurusan dan Pusbangdik/pimpinan
  * ---------------------------------------------------------------------
- * - Dosen masuk dengan NIDN + PIN (PIN awal 1234 wajib diganti), lalu
+ * - Dosen masuk dengan NIDN + PIN (PIN awal 123456 wajib diganti), lalu
  *   mengunggah RPS (PDF/DOCX, maks. 8 MB) per mata kuliah per program studi.
  * - Ketua Program Studi menelaah 13 komponen RPS, lalu memutuskan
  *   "Disetujui" atau "Perlu revisi" (dengan catatan untuk dosen).
@@ -171,7 +171,7 @@
     main.innerHTML = `<div class="pagehead"><div><h1>${judul}</h1><p>${D().panjang} diunggah dosen, ditelaah Ketua Program Studi (atau Ketua Jurusan bila pengampunya Ketua Program Studi), dan dipantau Ketua Jurusan serta Pusat Pengembangan Pendidikan.</p>${pilihJenis}</div></div><div id="rBody"><div class="card">Memuat…</div></div>`;
     const body = $("#rBody");
     if (!Api.enabled()) { body.innerHTML = `<div class="card empty">Monev ${D().nama} memerlukan server. Aplikasi sedang berjalan dalam mode lokal.</div>`; return; }
-    if (!ses) { body.innerHTML = `<div class="card empty">Silakan <a href="#" id="rMasuk">masuk</a>. Dosen masuk dengan <b>NIDN</b> dan PIN (PIN awal 1234); pejabat dengan NIP dan PIN.</div>`; $("#rMasuk").onclick = e => { e.preventDefault(); M.loginModal(null, view); }; return; }
+    if (!ses) { body.innerHTML = `<div class="card empty">Silakan <a href="#" id="rMasuk">masuk</a>. Dosen masuk dengan <b>NIDN</b> dan PIN (PIN awal 123456); pejabat dengan NIP dan PIN.</div>`; $("#rMasuk").onclick = e => { e.preventDefault(); M.loginModal(null, view); }; return; }
     try {
       if (ses.role === "dosen") return await viewDosen(body);
       if (ses.role === "prodi") return await viewKaprodi(body);
@@ -436,11 +436,11 @@
     const hbLabel = h => C.jurusan.indexOf(h) >= 0 ? "Jurusan " + h : namaProdi(h);
     const opsiHb = C.jurusan.filter(x => !jur || x === jur).map(x => `<option value="${esc(x)}">Jurusan ${esc(x)}</option>` + C.prodi.filter(p => p.jurusan === x).map(p => `<option value="${p.id}">— ${esc(p.nama)}</option>`).join("")).join("");
     el.innerHTML = `<div class="card"><h3>Daftar dosen${jur ? " Jurusan " + esc(jur) : ""} (${list.length})</h3>
-      <p class="hint">Dosen masuk dengan <b>NIDN</b> (atau NUPTK/NIDK bila belum memiliki NIDN) dan PIN awal <b>1234</b>, yang wajib diganti pada login pertama karena NIDN bersifat publik. Data dosen hanya tersimpan di server, tidak di repositori aplikasi.</p>
+      <p class="hint">Dosen masuk dengan <b>NIDN</b> (atau NUPTK/NIDK bila belum memiliki NIDN) dan PIN awal <b>123456</b>, yang wajib diganti pada login pertama karena NIDN bersifat publik. Dosen yang lupa PIN menghubungi Pusbangdik (reset PIN hanya oleh Kapusbangdik). Data dosen hanya tersimpan di server, tidak di repositori aplikasi.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" id="dTambah">+ Tambah dosen</button><button class="btn ghost" id="dTempel">Tempel daftar dari Excel</button></div>
       ${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>NIDN</th><th>Nama</th><th>Homebase</th><th>PIN</th><th>Status</th><th class="no-print">Aksi</th></tr></thead><tbody>
         ${list.map((d, i) => `<tr><td>${esc(d.nidn)}</td><td>${esc(d.nama)}</td><td>${esc(hbLabel(d.homebase))}</td><td>${d.pinAwal ? '<span class="badge b-warn">PIN awal</span>' : '<span class="badge b-ok">Sudah diganti</span>'}</td><td>${d.aktif ? '<span class="badge b-ok">Aktif</span>' : '<span class="badge b-mute">Nonaktif</span>'}</td>
-          <td class="no-print"><div class="row nowrap"><button class="btn sm ghost" data-ed="${i}">Ubah</button><button class="btn sm ghost" data-rp="${i}">Reset PIN</button></div></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Belum ada dosen terdaftar.</p>`}</div>`;
+          <td class="no-print"><div class="row nowrap"><button class="btn sm ghost" data-ed="${i}">Ubah</button>${isKapusbangdik(ses) ? `<button class="btn sm ghost" data-rp="${i}">Reset PIN</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Belum ada dosen terdaftar.</p>`}</div>`;
     const simpan = async data => { const b = Object.assign({ action: "dosenSimpan", data }, ses.role === "prodi" ? { prodiId: ses.prodiId } : {}); const r = await kirim(b); toast(`${r.baru} dosen baru, ${r.ubah} diperbarui${r.tolak.length ? ", " + r.tolak.length + " ditolak" : ""}.`, 5000); if (r.tolak.length) alert("Baris yang ditolak:\n" + r.tolak.join("\n")); viewDosenList(el); };
     const form = d => {
       const bg = modal(`<h2>${d ? "Ubah data dosen" : "Tambah dosen"}</h2>
@@ -456,8 +456,8 @@
     $("#dTambah").onclick = () => form(null);
     el.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => form(list[+b.dataset.ed]));
     el.querySelectorAll("[data-rp]").forEach(b => b.onclick = async () => {
-      const d = list[+b.dataset.rp]; if (!confirm(`Kembalikan PIN ${d.nama} ke PIN awal 1234?`)) return;
-      try { await kirim(Object.assign({ action: "dosenResetPin", nidn: d.nidn }, ses.role === "prodi" ? { prodiId: ses.prodiId } : {})); toast("PIN dikembalikan ke 1234; dosen wajib menggantinya saat login."); viewDosenList(el); } catch (e) { toast(e.message, 5000); }
+      const d = list[+b.dataset.rp]; if (!confirm(`Kembalikan PIN ${d.nama} ke PIN awal 123456?`)) return;
+      try { await kirim(Object.assign({ action: "dosenResetPin", nidn: d.nidn }, ses.role === "prodi" ? { prodiId: ses.prodiId } : {})); toast("PIN dikembalikan ke 123456; dosen wajib menggantinya saat login."); viewDosenList(el); } catch (e) { toast(e.message, 5000); }
     });
     $("#dTempel").onclick = () => {
       const bg = modal(`<h2>Tempel daftar dosen</h2><p class="hint">Salin dari Excel tiga kolom: <b>NIDN</b> · <b>Nama</b> · <b>Homebase</b> (nama jurusan, mis. "Gizi", atau kode/ID program studi, mis. "DGZ"). Baris judul dan baris tanpa NIDN diabaikan.${jur ? " Homebase harus di Jurusan " + esc(jur) + "." : ""}</p>
