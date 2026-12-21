@@ -85,6 +85,7 @@
     if (isDosen) links.splice(2, links.length - 2, ["#/panduan", "Panduan"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(5, 0, ["#/koreksi", "Koreksi Data"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(6, 0, ["#/kontrol", "Kontrol Catatan"]);
+    if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin") && Api.enabled()) links.splice(7, 0, ["#/akun", "Akun dan PIN"]);
     if (sesNav && !isDosen && Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/pengumuman", "Pengumuman"]);
     if (Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/dokumen", "Pedoman dan Formulir"]);
     $("#nav").innerHTML = links.map(([h, t]) => `<a href="${h}" class="${route.startsWith(h.slice(1)) ? "on" : ""}">${t}</a>`).join("");
@@ -101,7 +102,7 @@
     const ket = { prodi: "Ketua Program Studi untuk mengisi instrumen", pimpinan: "pimpinan untuk menulis catatan dan arahan", kajur: "Ketua Jurusan" }[roleHint] || "";
     modal(`<h2>Masuk</h2><p class="muted">Pejabat masuk dengan <b>NIP</b> dan <b>PIN</b>${ket ? " sebagai " + ket : ""}; peran dikenali otomatis dari NIP pejabat yang sedang menjabat
       (Ketua Program Studi, Ketua Jurusan, Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, atau Kepala Pusat Pengembangan Pendidikan).
-      <b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN (PIN awal 1234) untuk mengunggah RPS.</p>
+      <b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN (PIN awal 123456) untuk mengunggah RPS. Lupa PIN: hubungi Pusbangdik.</p>
       <div id="lgS"><label class="field"><span>NIP (pejabat) atau NIDN (dosen)</span><input id="lgNip" inputmode="numeric" autocomplete="username" placeholder="NIP 18 digit atau NIDN 10 digit"></label>
       <label class="field" style="margin-top:8px"><span>PIN</span><input type="password" id="lgPin" inputmode="numeric" autocomplete="current-password"></label></div>
       <div id="lgP" class="field" style="display:none"><span>Kunci admin (akses darurat Pusbangdik)</span><input type="password" id="lgKey" autocomplete="off"></div>
@@ -132,7 +133,7 @@
 
   /* PIN standar wajib diganti pada login pertama */
   function gantiPinModal(ses, cb) {
-    modal(`<h2>Ganti PIN</h2><p class="muted">Selamat datang, <b>${esc(ses.nama || "")}</b>${ses.jabatan ? " (" + esc(ses.jabatan) + ")" : ""}. Anda masih memakai PIN awal. Demi keamanan akun, buat PIN pribadi ${ses.role === "dosen" ? "4–6 digit (bukan 1234" : "6 digit (bukan 123456"}, bukan angka berurutan atau berulang).</p>
+    modal(`<h2>Ganti PIN</h2><p class="muted">Selamat datang, <b>${esc(ses.nama || "")}</b>${ses.jabatan ? " (" + esc(ses.jabatan) + ")" : ""}. Anda masih memakai PIN awal. Demi keamanan akun, buat PIN pribadi ${ses.role === "dosen" ? "4–6 digit (bukan 123456 atau 1234" : "6 digit (bukan 123456"}, bukan angka berurutan atau berulang).</p>
       <label class="field"><span>PIN baru</span><input type="password" id="gpBaru" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
       <label class="field" style="margin-top:8px"><span>Ulangi PIN baru</span><input type="password" id="gpUlang" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
       <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" id="gpX">Batal</button><button class="btn" id="gpGo">Simpan PIN</button></div>`,
@@ -606,9 +607,10 @@
         <li>Tulis <b>Catatan Ketua Jurusan</b> pada Dashboard Program Studi sebagai bahan pembinaan dan tindak lanjut.</li>
       </ol></div>
       <div class="card"><h3>Monev RPS (dosen, Ketua Program Studi, Ketua Jurusan, Pusbangdik)</h3><ol>
-        <li><b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN awal <b>1234</b>, lalu wajib mengganti PIN (4–6 digit). NIDN bersifat publik di PDDikti, sehingga PIN awal tidak boleh dipertahankan.</li>
+        <li><b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN awal <b>123456</b> (dosen yang terdaftar sebelum 21 Desember 2026: 1234), lalu wajib mengganti PIN (4–6 digit). NIDN bersifat publik di PDDikti, sehingga PIN awal tidak boleh dipertahankan.</li>
         <li>Menu <b>RPS Saya</b>: pilih mata kuliah dari daftar SIAKAD atau tekan <b>+ Unggah RPS</b>, isi data mata kuliah, unggah berkas (PDF disarankan, maks. 8 MB), dan lakukan periksa mandiri 13 komponen. Tanggal penyetoran pertama tercatat otomatis dan tidak berubah saat revisi.</li>
-        <li><b>Ketua Program Studi</b>: menu <b>Monev RPS</b> → <b>Telaah</b>: nilai <b>kesesuaian dengan Template RPS OBE</b> (Sesuai/Sebagian/Tidak), centang 13 komponen, lalu <b>Setujui</b> atau <b>Perlu revisi</b> dengan catatan untuk dosen. RPS dan kontrak kuliah yang diampu atau dikembangkan Ketua Program Studi sendiri tidak ditelaah olehnya, tetapi oleh Ketua Jurusan. Tab <b>Daftar dosen</b> untuk mendaftarkan dosen jurusannya dan mengembalikan PIN ke 1234.</li>
+        <li><b>Ketua Program Studi</b>: menu <b>Monev RPS</b> → <b>Telaah</b>: nilai <b>kesesuaian dengan Template RPS OBE</b> (Sesuai/Sebagian/Tidak), centang 13 komponen, lalu <b>Setujui</b> atau <b>Perlu revisi</b> dengan catatan untuk dosen. RPS dan kontrak kuliah yang diampu atau dikembangkan Ketua Program Studi sendiri tidak ditelaah olehnya, tetapi oleh Ketua Jurusan. Tab <b>Daftar dosen</b> untuk mendaftarkan dosen jurusannya.</li>
+        <li><b>Lupa PIN</b> (pejabat maupun dosen): hubungi Pusbangdik. Kapusbangdik membuka menu <b>Akun dan PIN</b>, mencari nama/NIP/NIDN, lalu menekan <b>Reset PIN</b>; PIN kembali ke <b>123456</b> dan wajib diganti saat login berikutnya.</li>
         <li><b>Ketua Jurusan</b> memantau RPS seluruh program studi di jurusannya dan memberi catatan, serta <b>menelaah</b> (Setujui/Perlu revisi) RPS dan kontrak kuliah yang pengampu atau pengembangnya Ketua Program Studi: menu <b>Monev RPS</b> → tab <b>Daftar RPS</b> → <b>Telaah</b>; <b>Pusbangdik/pimpinan</b> memantau rekap 20 program studi, mengunduh rekap XLSX, dan (Kapusbangdik) mengimpor <b>mata kuliah berjalan dari SIAKAD</b> sebagai acuan cakupan.</li>
         <li>Berkas RPS tersimpan di Google Drive akun server dan hanya dapat dibuka melalui aplikasi oleh dosen pemilik, Ketua Program Studi, Ketua Jurusan terkait, dan pimpinan.</li>
       </ol></div>
@@ -764,6 +766,7 @@
     }
     if (a === "koreksi") return viewKoreksi();
     if (a === "kontrol") return viewKontrol();
+    if (a === "akun") return window.MONEV_AKUN.view();
     if (a === "laporan") return viewLaporan();
     if (a === "pejabat") return window.MONEV_PEJABAT.view();
     if (a === "pengumuman") return window.MONEV_PENGUMUMAN.view();

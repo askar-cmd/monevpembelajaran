@@ -157,7 +157,7 @@ function kapusbangdik_(q) { const m = manajemen_(q); return m && (m.role === "ad
  * MONEV RPS (unggahan dosen) DAN MONEV KURIKULUM
  * ----------------------------------------------------------------
  * Sheet "Dosen": daftar dosen yang dapat login untuk mengunggah RPS dengan NIDN (atau NUPTK/NIDK bagi yang
- *   belum memiliki NIDN) + PIN. PIN awal dosen 1234 dan wajib diganti pada login pertama (NIDN bersifat publik
+ *   belum memiliki NIDN) + PIN. PIN awal dosen 123456 (dosen lama: 1234) dan wajib diganti pada login pertama (NIDN bersifat publik
  *   di PDDikti). Didaftarkan oleh Kapusbangdik, Ketua Jurusan, atau Ketua Program Studi (homebase jurusannya).
  *   Isi sheet ini TIDAK PERNAH ditulis ke repositori (publik).
  * Sheet "MataKuliah": mata kuliah yang berjalan per semester beserta dosen pengampunya (diimpor Kapusbangdik
@@ -173,7 +173,8 @@ function kapusbangdik_(q) { const m = manajemen_(q); return m && (m.role === "ad
  * ================================================================ */
 const KOLOM_DOSEN = ["nidn", "nama", "homebase (jurusan atau prodiId)", "PIN", "aktif (TRUE/FALSE)", "dicatat oleh", "waktu"];
 const KOLOM_MK = ["semester", "prodiId", "kodeMk", "namaMk", "sks", "semesterMk", "kelas", "nidnDosen (pisahkan dengan koma)", "namaDosen", "diimpor"];
-const PIN_DOSEN = "1234";
+const PIN_DOSEN = "1234"; // PIN awal dosen lama; dosen baru dan hasil reset memakai PIN_STANDAR (123456)
+const pinAwalDosen_ = p => { p = String(p || "").trim(); return p === PIN_DOSEN || p === PIN_STANDAR; };
 const KOLOM_RPS = ["id", "semester", "prodiId", "kodeMk", "namaMk", "sks", "semesterMk", "nipDosen", "namaDosen", "dosenTim", "fileId", "fileNama", "fileMime", "versi", "diunggahAt", "status", "cekDosen", "telaah", "catatanKajur", "catatanPimpinan", "riwayat", "disetorAt"];
 const KOLOM_KURIKULUM = ["id", "prodiId", "tahunKurikulum", "sksLulus", "nomorSk", "tanggalSk", "pejabatPenetap", "semesterMulai", "workshopMulai", "workshopSelesai", "berkas", "status", "diperbarui", "oleh", "catatan", "riwayat"];
 const JENIS_BERKAS_KURIKULUM = { sk: "SK penetapan kurikulum", kurikulum: "Dokumen kurikulum", workshop: "Laporan workshop kurikulum" };
@@ -215,10 +216,10 @@ function bacaDosen_() {
   return out;
 }
 function dosen_(nip) { const n = idDosen_(nip); return validIdDosen_(n) ? bacaDosen_().find(d => d.nip === n) || null : null; }
-/* Dosen sah: NIDN terdaftar dan aktif, dengan PIN pribadi (PIN awal 1234 hanya untuk login pertama dan mengganti PIN) */
+/* Dosen sah: NIDN terdaftar dan aktif, dengan PIN pribadi (PIN awal 123456/1234 hanya untuk login pertama dan mengganti PIN) */
 function dosenAuth_(nidn, pin) {
   const d = dosen_(nidn), p = String(pin || "").trim();
-  return d && d.aktif && p !== PIN_DOSEN && d.pin === p ? d : null;
+  return d && d.aktif && !pinAwalDosen_(p) && d.pin === p ? d : null;
 }
 /* homebase dosen = nama jurusan atau prodiId; dikembalikan nama jurusannya */
 const jurusanHomebase_ = h => JURUSAN.indexOf(h) >= 0 ? h : jurusanProdi_(h);
@@ -519,11 +520,32 @@ function postDokumen_(b) {
   return { ok: true };
 }
 
+/* ---------------- Akun dan PIN (Kapusbangdik) ----------------
+ * Kapusbangdik melihat semua akun login (pejabat dan dosen) beserta status PIN-nya, lalu dapat mengembalikan
+ * PIN akun mana pun ke PIN standar 123456 bila pengguna lupa PIN. PIN tidak pernah dikirim ke aplikasi. */
+function daftarAkunPin_() {
+  const reg = readPejabat_(), v = SpreadsheetApp.getActive().getSheetByName("Akun").getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) {
+    const akun = String(v[i][0] || ""); if (!akun) continue;
+    let jenis = "prodi", jabatan = "Ketua Program Studi " + String(v[i][1] || akun), list = reg.prodi[akun];
+    if (akun.indexOf("jurusan:") === 0) { jenis = "jurusan"; jabatan = "Ketua Jurusan " + akun.slice(8); list = reg.jurusan[akun.slice(8)]; }
+    else if (akun.indexOf("pimpinan:") === 0) { jenis = "pimpinan"; jabatan = PIMPINAN[akun.slice(9)] || akun.slice(9); list = reg.pimpinan[akun.slice(9)]; }
+    const a = aktif_(list);
+    out.push({ jenis: jenis, akun: akun, jabatan: jabatan, nama: a ? a.nama : "", nip: a ? a.nip : "", pinAwal: String(v[i][2]).trim() === PIN_STANDAR, aktif: String(v[i][3]).toUpperCase() !== "FALSE" });
+  }
+  bacaDosen_().forEach(d => out.push({ jenis: "dosen", akun: "dosen:" + d.nip, jabatan: "Dosen", homebase: d.homebase, nama: d.nama, nip: d.nip, pinAwal: pinAwalDosen_(d.pin), aktif: d.aktif }));
+  return out;
+}
+
 function getModul_(p) {
+  if (p.action === "akunPinList") {
+    if (!kapusbangdik_(p)) return { ok: false, error: "Daftar akun hanya untuk Kepala Pusat Pengembangan Pendidikan" };
+    return { ok: true, pinStandar: PIN_STANDAR, data: daftarAkunPin_() };
+  }
   const gd = getDokumen_(p); if (gd) return gd;
   if (p.action === "dosenList") {
     const g = pengelolaDosen_(p); if (!g) return { ok: false, error: "Akses ditolak" };
-    const data = bacaDosen_().filter(d => !g.jurusan || jurusanHomebase_(d.homebase) === g.jurusan).map(d => ({ nidn: d.nip, nama: d.nama, homebase: d.homebase, aktif: d.aktif, pinAwal: d.pin === PIN_DOSEN }));
+    const data = bacaDosen_().filter(d => !g.jurusan || jurusanHomebase_(d.homebase) === g.jurusan).map(d => ({ nidn: d.nip, nama: d.nama, homebase: d.homebase, aktif: d.aktif, pinAwal: pinAwalDosen_(d.pin) }));
     return { ok: true, data: data, jurusan: g.jurusan || "" };
   }
   if (p.action === "mkList") {
@@ -570,6 +592,24 @@ function getModul_(p) {
 }
 
 function postModul_(b) {
+  if (b.action === "resetPinAkun") {
+    /* akun: kolom A sheet Akun (prodiId, "jurusan:<nama>", "pimpinan:<kunci>") atau "dosen:<NIDN>" */
+    const m = kapusbangdik_(b); if (!m) return { ok: false, error: "Reset PIN hanya oleh Kepala Pusat Pengembangan Pendidikan" };
+    const akun = String(b.akun || "").trim(), oleh = m.nama || m.jabatan || "Admin";
+    if (akun.indexOf("dosen:") === 0) {
+      const d = dosen_(akun.slice(6)); if (!d) return { ok: false, error: "Dosen tidak ditemukan" };
+      lembar_("Dosen", KOLOM_DOSEN).getRange(d.baris, 4).setNumberFormat("@").setValue(PIN_STANDAR);
+      log_("reset-pin", "", akun, "oleh " + oleh);
+      return { ok: true, nama: d.nama };
+    }
+    const sh = SpreadsheetApp.getActive().getSheetByName("Akun"), v = sh.getDataRange().getValues();
+    for (let i = 1; i < v.length; i++) if (String(v[i][0]) === akun) {
+      sh.getRange(i + 1, 3).setNumberFormat("@").setValue(PIN_STANDAR);
+      log_("reset-pin", "", akun, "oleh " + oleh);
+      return { ok: true };
+    }
+    return { ok: false, error: "Akun tidak ditemukan" };
+  }
   const pd = postDokumen_(b); if (pd) return pd;
   if (b.action === "dosenSimpan") {
     /* data: satu atau banyak { nidn, nama, homebase (nama jurusan atau prodiId), aktif } */
@@ -588,16 +628,15 @@ function postModul_(b) {
       if (lama && g.jurusan && jurusanHomebase_(lama.homebase) !== g.jurusan) { tolak.push(nip + ": sudah terdaftar pada jurusan lain; hubungi Pusbangdik"); return; }
       const aktif = d.aktif === false ? false : true;
       if (lama) { sh.getRange(lama.baris, 2, 1, 2).setValues([[nama, hb]]); sh.getRange(lama.baris, 5, 1, 3).setValues([[aktif, g.oleh, now]]); ubah++; }
-      else { sh.appendRow(["", nama, hb, "", aktif, g.oleh, now]); const r = sh.getLastRow(); sh.getRange(r, 1).setNumberFormat("@").setValue(nip); sh.getRange(r, 4).setNumberFormat("@").setValue(PIN_DOSEN); ada.push({ nip: nip, homebase: hb, baris: r }); baru++; }
+      else { sh.appendRow(["", nama, hb, "", aktif, g.oleh, now]); const r = sh.getLastRow(); sh.getRange(r, 1).setNumberFormat("@").setValue(nip); sh.getRange(r, 4).setNumberFormat("@").setValue(PIN_STANDAR); ada.push({ nip: nip, homebase: hb, baris: r }); baru++; }
     });
     log_("dosen-simpan", "", "", baru + " baru, " + ubah + " diubah, " + tolak.length + " ditolak");
     return { ok: true, baru: baru, ubah: ubah, tolak: tolak };
   }
   if (b.action === "dosenResetPin") {
     const d = dosen_(b.nidn); if (!d) return { ok: false, error: "Dosen tidak ditemukan" };
-    const g = pengelolaDosen_(b);
-    if (!g || (g.jurusan && jurusanHomebase_(d.homebase) !== g.jurusan)) return { ok: false, error: "Akses ditolak" };
-    lembar_("Dosen", KOLOM_DOSEN).getRange(d.baris, 4).setNumberFormat("@").setValue(PIN_DOSEN);
+    if (!kapusbangdik_(b)) return { ok: false, error: "Reset PIN hanya oleh Kepala Pusat Pengembangan Pendidikan" };
+    lembar_("Dosen", KOLOM_DOSEN).getRange(d.baris, 4).setNumberFormat("@").setValue(PIN_STANDAR);
     log_("dosen-reset-pin", "", d.homebase, "");
     return { ok: true };
   }
@@ -944,12 +983,12 @@ function doGet(e) {
       if (p.key) return isAdmin_(p.key) ? out_({ ok: true, role: "pimpinan" }) : out_({ ok: false, error: "Kunci akses salah" });
       const who = siapa_(p.nip);
       if (!who) {
-        /* dosen: NIDN + PIN (PIN awal 1234 wajib diganti) */
+        /* dosen: NIDN + PIN (PIN awal 123456, atau 1234 untuk dosen lama, wajib diganti) */
         const d = dosen_(p.nip);
         if (!d) return out_({ ok: false, error: /^\d{18}$/.test(idDosen_(p.nip)) ? "NIP tidak terdaftar sebagai pejabat yang sedang menjabat" : "NIDN belum terdaftar sebagai dosen. Hubungi Ketua Program Studi atau Pusbangdik." });
         if (!d.aktif) return out_({ ok: false, error: "Akun dosen tidak aktif" });
         if (d.pin !== String(p.pin || "").trim()) return out_({ ok: false, error: "PIN salah" });
-        return out_({ ok: true, role: "dosen", akun: "dosen:" + d.nip, nama: d.nama, homebase: d.homebase, jurusan: jurusanHomebase_(d.homebase), jabatan: "Dosen", wajibGantiPin: d.pin === PIN_DOSEN });
+        return out_({ ok: true, role: "dosen", akun: "dosen:" + d.nip, nama: d.nama, homebase: d.homebase, jurusan: jurusanHomebase_(d.homebase), jabatan: "Dosen", wajibGantiPin: pinAwalDosen_(d.pin) });
       }
       return pinOk_(who.akun, p.pin) ? out_(Object.assign({ ok: true, wajibGantiPin: String(p.pin).trim() === PIN_STANDAR }, who)) : out_({ ok: false, error: "PIN salah" });
     }
