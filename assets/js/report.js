@@ -473,11 +473,11 @@
   const wait = () => new Promise(r => setTimeout(r, 30));
   window.MONEV_REPORT = {
     prodiBlocks, groupBlocks, toDocx, toPdf,
-    async prodiDocx(sem, id) { const done = busy("Menyusun laporan DOCX…"); await wait(); try { const d = prodiBlocks(sem, id, true); const title = `Laporan Monitoring dan Evaluasi ${Data.prodi(id).nama} ${Data.semester(sem).label}`; M.download(d.fname + ".docx", await toDocx(d, title)); } finally { done(); } },
+    async prodiDocx(sem, id) { const done = busy("Menyusun laporan Word…"); await wait(); try { const d = prodiBlocks(sem, id, true); const title = `Laporan Monitoring dan Evaluasi ${Data.prodi(id).nama} ${Data.semester(sem).label}`; M.download(d.fname + ".docx", await toDocx(d, title)); } finally { done(); } },
     async prodiPdf(sem, id) { const done = busy("Menyusun laporan PDF…"); await wait(); try { const d = prodiBlocks(sem, id, true); const title = `Laporan Monitoring dan Evaluasi ${Data.prodi(id).nama} ${Data.semester(sem).label}`; M.download(d.fname + ".pdf", toPdf(d, title)); } finally { done(); } },
     async groupDocx(sem, jenjang, jurusan) {
       jurusan = jurusan || "all";
-      const done = busy("Menyusun laporan DOCX…"); await wait();
+      const done = busy("Menyusun laporan Word…"); await wait();
       try { const d = groupBlocks(sem, jenjang, jurusan, true); const title = `Laporan Monitoring dan Evaluasi ${jurusan !== "all" ? "Jurusan " + jurusan : (jenjang === "all" ? "Keseluruhan" : jenjang)} ${Data.semester(sem).label}`; M.download(d.fname + ".docx", await toDocx(d, title)); } finally { done(); } },
     async groupPdf(sem, jenjang, jurusan) {
       jurusan = jurusan || "all";

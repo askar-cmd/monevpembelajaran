@@ -318,7 +318,7 @@
     if (c === 100) return "#1A8548";
     if (c === 85) return "#00827E";
     if (c === 75) return "#E39B00";
-    if (c === 65) return "#F5B400";
+    if (c === 65) return "#E06C5A"; // merah muda: sama-sama peringatan merah, tetap dapat dibedakan dari 55%
     return "#CD4242";
   };
   const mean = a => { const x = a.filter(v => v !== null && !isNaN(v)); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
