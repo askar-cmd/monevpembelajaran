@@ -96,7 +96,7 @@
        * sehingga jenis berkas ditentukan dari ekstensi bila MIME bawaan tidak dikenali. */
       const mimeEkst = /\.docx$/i.test(file.name) ? MIME_OK[1] : /\.doc$/i.test(file.name) ? MIME_OK[2] : /\.pdf$/i.test(file.name) ? MIME_OK[0] : "";
       const mime = MIME_OK.indexOf(file.type) >= 0 ? file.type : mimeEkst;
-      if (MIME_OK.indexOf(mime) < 0) return gagal(new Error(`Berkas "${file.name}" bukan PDF atau Word (DOCX/DOC).`));
+      if (MIME_OK.indexOf(mime) < 0) return gagal(new Error(`Berkas "${file.name}" bukan PDF atau Word.`));
       if (!file.size) return gagal(new Error(`Berkas "${file.name}" kosong (0 byte). Pilih berkas yang benar.`));
       if (file.size > 8 * 1024 * 1024) return gagal(new Error(`Berkas "${file.name}" berukuran ${(file.size / 1048576).toFixed(1).replace(".", ",")} MB, melebihi batas 8 MB. Kompres PDF terlebih dahulu.`));
       const r = new FileReader();
@@ -243,7 +243,7 @@
         <label class="field"><span>sks</span><input id="uSks" value="${esc(awal.sks || "")}" maxlength="10" placeholder="mis. 3 (2T+1P)"></label>
         <label class="field"><span>Semester mata kuliah</span><input id="uSmt" value="${esc(awal.semesterMk || "")}" maxlength="10" placeholder="mis. III"></label>
         <label class="field" style="grid-column:1/-1"><span>Tim dosen pengampu (opsional)</span><input id="uTim" value="${esc((x && x.dosenTim) || (mk && mk.namaDosen) || "")}" maxlength="500" placeholder="Pisahkan dengan ;"></label>
-        <label class="field" style="grid-column:1/-1"><span>${perbaikan ? `Berkas ${D().nama} hasil perbaikan` : `Berkas ${D().nama}`} (PDF disarankan; DOCX/DOC; maks. 8 MB)${x && x.status !== "revisi" ? " — kosongkan bila hanya mengubah data" : ""}</span><input type="file" id="uFile" accept=".pdf,.docx,.doc,application/pdf"></label>
+        <label class="field" style="grid-column:1/-1"><span>${perbaikan ? `Berkas ${D().nama} hasil perbaikan` : `Berkas ${D().nama}`} (PDF disarankan; Word; maks. 8 MB)${x && x.status !== "revisi" ? " — kosongkan bila hanya mengubah data" : ""}</span><input type="file" id="uFile" accept=".pdf,.docx,.doc,application/pdf"></label>
       </div>
       <details style="margin-top:10px" ${x ? "" : "open"}><summary><b>Periksa mandiri komponen ${D().nama}</b> <span class="hint">(opsional, membantu sebelum ditelaah)</span></summary>
         <div style="display:grid;gap:4px;margin-top:8px">${D().komponen.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${cek[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < D().wajib ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div></details>

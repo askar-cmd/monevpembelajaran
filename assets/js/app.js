@@ -315,7 +315,7 @@
     const prodiOpts = Data.prodiList().filter(x => !kunciJurusan() || x.jurusan === kunciJurusan()).map(x => `<option value="${x.id}" ${x.id === id ? "selected" : ""}>${esc(x.nama)}</option>`).join("");    const delta = (a, b, d, inv) => { if (a === null || b === null || a === undefined || b === undefined) return ""; const x = a - b; if (Math.abs(x) < 0.005) return " · tetap"; const up = x > 0; const good = inv ? !up : up; return ` · <span style="color:var(${good ? "--green" : "--red"})">${up ? "▲" : "▼"} ${fmt(Math.abs(x), d)}</span> dibandingkan semester lalu`; };
 
     let html = `<div class="pagehead"><div><h1>${esc(p.nama)}</h1><p>Jurusan ${esc(p.jurusan)} · ${p.jenjang} · ${esc(sem.label)} ${statusBadge(rec)} ${sumberBadge(rec)}</p></div>
-      <div class="row no-print">${rec ? `<button class="btn ghost" id="xPdf">Unduh Laporan (PDF)</button><button class="btn" id="xDocx">Unduh Laporan (DOCX)</button>` : ""}${(!isKajurNow && prevSem) ? `<a class="btn ghost" href="#/isi/${id}?sem=${prevSem}&koreksi=1">Ajukan perbaikan data (semester sebelumnya)</a>` : ""}</div></div>
+      <div class="row no-print">${rec ? `<button class="btn ghost" id="xPdf">Unduh Laporan (PDF)</button><button class="btn" id="xDocx">Unduh Laporan (Word)</button>` : ""}${(!isKajurNow && prevSem) ? `<a class="btn ghost" href="#/isi/${id}?sem=${prevSem}&koreksi=1">Ajukan perbaikan data (semester sebelumnya)</a>` : ""}</div></div>
       <div class="filters no-print">${hideProdiSel ? "" : `<label>Program studi<select id="pSel">${prodiOpts}</select></label>`}<label>Semester<select id="pSem">${sems}</select></label>${isKajurNow ? "" : (sem.status === "arsip" ? `<a class="btn warn" href="#/isi/${id}?sem=${state.sem}&koreksi=1" style="align-self:end">Ajukan perbaikan data</a>` : `<a class="btn ghost" href="#/isi/${id}" style="align-self:end">Isi/Ubah instrumen</a>`)}</div>`;
     if (!rec) {
       html += `<div class="card empty">Belum ada isian monitoring dan evaluasi ${esc(p.nama)} untuk ${esc(sem.label)}.<br>${(!isKajurNow && sem.status === "dibuka") ? `<a class="btn" style="margin-top:10px" href="#/isi/${id}">Isi instrumen sekarang</a>` : ""}</div>`;
@@ -491,17 +491,17 @@
     const prodiOpts = Data.prodiList().filter(x => !kunciJurusan() || x.jurusan === kunciJurusan()).map(p => { const r = Data.get(state.sem, p.id); return `<option value="${p.id}" ${r ? "" : "disabled"}>${esc(p.nama)}${r ? "" : " (belum ada data)"}</option>`; }).join("");
     const card3Title = isKajur ? "3. Laporan jurusan" : "3. Laporan keseluruhan";
     const card3Hint = isKajur ? `Laporan seluruh program studi Jurusan ${esc(ses.jurusan)}: ringkasan eksekutif, analisis per jenjang dan per program studi, serta rekomendasi.` : "Laporan institusi 20 program studi: ringkasan eksekutif, analisis per jenjang dan per program studi, serta rekomendasi kepada pimpinan.";
-    $("#main").innerHTML = `<div class="pagehead"><div><h1>Laporan</h1><p>Susun laporan monitoring dan evaluasi dalam format Word (DOCX) atau PDF dari data yang tersimpan.</p></div></div>
+    $("#main").innerHTML = `<div class="pagehead"><div><h1>Laporan</h1><p>Susun laporan monitoring dan evaluasi dalam format Word atau PDF dari data yang tersimpan.</p></div></div>
       <div class="filters"><label>Semester<select id="lSem">${sems}</select></label></div>
       <div class="grid g3">
         <div class="card"><h3>1. Laporan per program studi</h3><p class="hint">Hasil monitoring dan evaluasi lengkap satu program studi (Bagian A–M), grafik, peringatan dini, catatan verifikasi, dan lembar pengesahan.</p>
           <label class="field"><span>Program studi</span><select id="lProdi">${prodiOpts}</select></label>
-          <div class="row" style="margin-top:10px"><button class="btn" id="lPd">DOCX</button><button class="btn ghost" id="lPp">PDF</button></div></div>
+          <div class="row" style="margin-top:10px"><button class="btn" id="lPd">Word</button><button class="btn ghost" id="lPp">PDF</button></div></div>
         <div class="card"><h3>2. Laporan per jenjang</h3><p class="hint">Perbandingan seluruh program studi pada satu jenjang: indikator, KPI, kendala, rekomendasi per tema, dan kesimpulan.</p>
           <label class="field"><span>Jenjang</span><select id="lJen">${JENJANG.map(j => `<option>${j}</option>`).join("")}</select></label>
-          <div class="row" style="margin-top:10px"><button class="btn" id="lJd">DOCX</button><button class="btn ghost" id="lJp">PDF</button></div></div>
+          <div class="row" style="margin-top:10px"><button class="btn" id="lJd">Word</button><button class="btn ghost" id="lJp">PDF</button></div></div>
         <div class="card"><h3>${card3Title}</h3><p class="hint">${card3Hint}</p>
-          <div class="row" style="margin-top:34px"><button class="btn" id="lAd">DOCX</button><button class="btn ghost" id="lAp">PDF</button></div></div>
+          <div class="row" style="margin-top:34px"><button class="btn" id="lAd">Word</button><button class="btn ghost" id="lAp">PDF</button></div></div>
       </div>
       <div class="card"><h3>Ekspor data mentah</h3><p class="hint">Seluruh data mentah (indikator per program studi dan isian lengkap) dalam satu berkas untuk diolah lebih lanjut atau diimpor kembali.</p>
         <div class="row"><button class="btn ghost" id="lXlsx">Unduh data mentah (XLSX)</button><button class="btn ghost" id="lJson">Unduh data mentah (JSON)</button></div></div>
@@ -630,7 +630,7 @@
         <li><b>Dashboard 20 Program Studi</b>: filter menurut semester, jenjang (D-III / Sarjana Terapan / Profesi), dan jurusan.</li>
         <li>Telaah <b>Peringatan dini</b> (merah = prioritas pembahasan rapat monitoring dan evaluasi).</li>
         <li>Buka <b>Dashboard Program Studi</b> untuk rincian, bandingkan dengan semester lalu, dan tulis <b>catatan pimpinan</b>.</li>
-        <li><b>Laporan</b>: unduh laporan per program studi (DOCX/PDF), per jenjang (DOCX), dan keseluruhan (DOCX).</li>
+        <li><b>Laporan</b>: unduh laporan per program studi (Word/PDF), per jenjang (Word), dan keseluruhan (Word).</li>
         <li><b>Pejabat</b> (Kepala Pusat Pengembangan Pendidikan): catat pergantian pimpinan, Ketua Jurusan, dan Ketua Program Studi (nama, NIP, TMT, SK).</li>
       </ol></div>
       <div class="card" id="skalaRasio"><h3>Skala Capaian Rasio Dosen Tetap terhadap Mahasiswa (${esc(T.rasio.kode)})</h3>
