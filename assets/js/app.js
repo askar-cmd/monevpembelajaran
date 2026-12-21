@@ -633,6 +633,13 @@
         <li><b>Laporan</b>: unduh laporan per program studi (DOCX/PDF), per jenjang (DOCX), dan keseluruhan (DOCX).</li>
         <li><b>Pejabat</b> (Kepala Pusat Pengembangan Pendidikan): catat pergantian pimpinan, Ketua Jurusan, dan Ketua Program Studi (nama, NIP, TMT, SK).</li>
       </ol></div>
+      <div class="card" id="skalaRasio"><h3>Skala Capaian Rasio Dosen Tetap terhadap Mahasiswa (${esc(T.rasio.kode)})</h3>
+        <p>Rasio dihitung otomatis dari Bagian I: <b>n = jumlah mahasiswa aktif ÷ jumlah dosen tetap</b>, lalu ditulis sebagai <b>1:n</b>. Target institusi 1:${T.rasio.target}; rentang ideal <b>1:27 s.d. 1:30</b>. Rasio yang terlalu besar (dosen kurang) maupun terlalu kecil (mahasiswa sedikit dibanding dosen) sama-sama menurunkan capaian.</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Rasio 1:n</th><th class="num">Capaian</th><th>Warna pada grafik dan tabel</th><th>Peringatan dini</th></tr></thead><tbody>
+        ${[["1:27 s.d. 1:30", 28, "Tanpa peringatan (ideal)"], ["1:17 s.d. di bawah 1:27, atau di atas 1:30 s.d. 1:33", 20, "Kuning"], ["1:14 s.d. di bawah 1:17, atau di atas 1:33 s.d. 1:36", 15, "Kuning"], ["1:11 s.d. di bawah 1:14, atau di atas 1:36 s.d. 1:39", 12, "Merah"], ["Di bawah 1:11, atau di atas 1:39", 45, "Merah"]]
+          .map(([r, n, w]) => { const cp = window.MONEV.rasioCapaian(n), bg = window.MONEV.rasioCapaianColor(n); return `<tr><td>${r}</td><td class="num"><b>${cp}%</b></td><td><span class="badge" style="background:${bg};color:${inkOn(bg)}">${cp}%</span></td><td>${w}</td></tr>`; }).join("")}
+        </tbody></table></div>
+        <p class="hint">Contoh: 300 mahasiswa aktif dan 10 dosen tetap → 1:30 → capaian 100%. 410 mahasiswa dan 10 dosen → 1:41 → capaian 55% (merah). 150 mahasiswa dan 10 dosen → 1:15 → capaian 75% (kuning).</p></div>
       <div class="card"><h3>Perbaikan Data Semester yang Sudah Diarsipkan (Koreksi)</h3><ol>
         <li>Data semester arsip (mis. Genap 2025/2026) <b>tidak dapat diedit langsung</b>. Perubahan dilakukan melalui <b>usulan perbaikan data (koreksi)</b>.</li>
         <li>Ketua Program Studi: buka <b>Dashboard Program Studi</b>, pilih semester arsip, lalu klik <b>Ajukan perbaikan data</b> (tombol kuning) di samping filter semester. <b>Jangan</b> menekan "Kirim versi final" — server menolak pengisian langsung pada semester yang sudah diarsipkan.</li>
