@@ -254,7 +254,7 @@
   function chartBase() {
     const ink = cssVar("--ink-2"), line = cssVar("--line");
     Chart.defaults.font.family = cssVar("--font") || "sans-serif"; Chart.defaults.color = ink; Chart.defaults.locale = "id-ID";
-    return { line, ink, kmk: cssVar("--kmk"), kmk2: cssVar("--kmk-100"), red: cssVar("--red"), amber: cssVar("--amber"), accent: cssVar("--accent"), green: cssVar("--green"), mute: cssVar("--ink-3") };
+    return { line, ink, kmk: cssVar("--kmk"), kmk2: cssVar("--kmk-100"), red: cssVar("--red"), amber: cssVar("--amber"), accent: cssVar("--accent"), green: cssVar("--green"), mute: cssVar("--mute") };
   }
   function drawDasborCharts(rows) {
     killCharts(); const k = chartBase();

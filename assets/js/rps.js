@@ -425,7 +425,7 @@
       { label: "Disetujui", data: per.map(x => x.s.setuju), backgroundColor: css("--green"), stack: "a" },
       { label: "Menunggu telaah", data: per.map(x => x.s.tunggu), backgroundColor: css("--amber"), stack: "a" },
       { label: "Perlu revisi", data: per.map(x => x.s.revisi), backgroundColor: css("--red"), stack: "a" },
-      { label: "Belum diunggah", data: per.map(x => x.s.mk ? x.s.belum : 0), backgroundColor: css("--ink-3"), stack: "a" }] },
+      { label: "Belum diunggah", data: per.map(x => x.s.mk ? x.s.belum : 0), backgroundColor: css("--mute"), stack: "a" }] },
       options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { stacked: true, beginAtZero: true }, y: { stacked: true, ticks: { font: { weight: 600 } } } },
         plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { title: it => { const p = per[it[0].dataIndex].p; return p.kode + " — " + p.nama; } } } } } });
   }

@@ -1,20 +1,21 @@
 /* Pemilih tema tampilan. Pilihan disimpan di peramban (localStorage) dan diterapkan lewat atribut
  * data-theme pada <html>; warna tiap tema didefinisikan di assets/css/style.css.
- * Tanpa atribut = "Otomatis" (mengikuti pengaturan terang/gelap perangkat). */
+ * Bawaan = "Cerah Kemenkes" (light), juga pada perangkat bermode gelap. Tanpa atribut = "Otomatis"
+ * (mengikuti perangkat), hanya bila pengguna memilihnya. Bawaan ini juga ditulis di <head> index.html. */
 (function () {
   "use strict";
   const KUNCI = "monev.tema";
   const TEMA = [
-    { id: "auto",   nama: "Otomatis",        ket: "Mengikuti pengaturan terang/gelap perangkat", sw: ["#E6F6F5", "#00A39D", "#0D1C1C"], bar: "#004A46" },
-    { id: "light",  nama: "Tosca Kemenkes",  ket: "Warna bawaan, terang",                        sw: ["#00302E", "#00A39D", "#E6F6F5"], bar: "#004A46" },
-    { id: "biru",   nama: "Biru Laut",       ket: "Terang, nuansa biru",                         sw: ["#0A2540", "#1F6FB5", "#E8F1FA"], bar: "#0F3F6E" },
-    { id: "hijau",  nama: "Hijau Daun",      ket: "Terang, nuansa hijau",                        sw: ["#0F2E13", "#2E7D32", "#E8F5E9"], bar: "#1B4D20" },
-    { id: "ungu",   nama: "Ungu Lavender",   ket: "Terang, nuansa ungu",                         sw: ["#231640", "#6A4BB5", "#F0EBFA"], bar: "#3A2670" },
-    { id: "jingga", nama: "Jingga Hangat",   ket: "Terang, nuansa jingga",                       sw: ["#3A1A06", "#B84C08", "#FDEFE3"], bar: "#6B300A" },
-    { id: "dark",   nama: "Gelap",           ket: "Nyaman untuk ruangan redup",                  sw: ["#0D1C1C", "#2CC3BC", "#132726"], bar: "#004A46" }
+    { id: "light",  nama: "Cerah Kemenkes",  ket: "Warna bawaan, terang, nuansa tosca",          sw: ["#00716D", "#00A39D", "#F4FBFA"], bar: "#00716D" },
+    { id: "biru",   nama: "Biru Laut",       ket: "Terang, nuansa biru",                         sw: ["#17588F", "#1F6FB5", "#F4F9FE"], bar: "#17588F" },
+    { id: "hijau",  nama: "Hijau Daun",      ket: "Terang, nuansa hijau",                        sw: ["#1F5F24", "#2E7D32", "#F5FBF5"], bar: "#1F5F24" },
+    { id: "ungu",   nama: "Ungu Lavender",   ket: "Terang, nuansa ungu",                         sw: ["#523A94", "#6A4BB5", "#FAF8FE"], bar: "#523A94" },
+    { id: "jingga", nama: "Jingga Hangat",   ket: "Terang, nuansa jingga",                       sw: ["#8F3A05", "#B84C08", "#FFFAF5"], bar: "#8F3A05" },
+    { id: "dark",   nama: "Gelap",           ket: "Nyaman untuk ruangan redup",                  sw: ["#0D1C1C", "#2CC3BC", "#132726"], bar: "#004A46" },
+    { id: "auto",   nama: "Otomatis",        ket: "Mengikuti pengaturan terang/gelap perangkat", sw: ["#F4FBFA", "#00A39D", "#0D1C1C"], bar: "#00716D" }
   ];
   const ADA = id => TEMA.some(t => t.id === id);
-  const baca = () => { try { const v = localStorage.getItem(KUNCI); return ADA(v) ? v : "auto"; } catch (e) { return "auto"; } };
+  const baca = () => { try { const v = localStorage.getItem(KUNCI); return ADA(v) ? v : "light"; } catch (e) { return "light"; } };
   const simpan = id => { try { localStorage.setItem(KUNCI, id); } catch (e) { /* peramban memblokir penyimpanan: pilihan berlaku sementara */ } };
 
   function terapkan(id) {
@@ -46,7 +47,7 @@
       menu.style.right = "auto"; menu.style.left = Math.round(tujuan - hl) + "px";
     };
     const buka = b => { menu.hidden = !b; btn.setAttribute("aria-expanded", String(b)); if (b) atur(); if (b) { const o = menu.querySelector('[aria-checked="true"]') || menu.querySelector(".tema-opt"); o.focus(); } };
-    tandai();
+    terapkan(aktif); tandai();
 
     btn.addEventListener("click", () => buka(menu.hidden));
     menu.addEventListener("click", e => {
