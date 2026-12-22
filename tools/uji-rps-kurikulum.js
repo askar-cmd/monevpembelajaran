@@ -12,11 +12,11 @@ const telaah = { template: "sebagian", cek: [1,1,1,1,1,1,1,1,0,1,0,1,1].map(Bool
 const RPS = [
   { id: "R1", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", semesterMk: "I", nipDosen: "0901", namaDosen: "Dosen A", versi: 1, diunggahAt: "2026-10-01T02:00:00Z", disetorAt: "2026-10-01T02:00:00Z", status: "revisi", cekDosen: [], telaah, catatanPimpinan: [] },
   { id: "R2", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM102", namaMk: "Patofisiologi", sks: "2", semesterMk: "III", nipDosen: "0901", namaDosen: "Dosen A", versi: 2, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-09-01T02:00:00Z", status: "diajukan", cekDosen: [true, true], catatanPimpinan: [], telaah: Object.assign({}, telaah, { versi: 1 }), catatanKajur: { catatan: "Tambahkan rubrik praktikum", jabatan: "Ketua Jurusan", waktu: "2026-10-06T02:00:00Z" }, riwayat: [{ aksi: "unggah", versi: 1, oleh: "Dosen A", waktu: "2026-09-01T02:00:00Z" }, { aksi: "perlu revisi", versi: 1, oleh: "Kaprodi", waktu: "2026-09-10T02:00:00Z" }, { aksi: "unggah", versi: 2, oleh: "Dosen A", waktu: "2026-10-05T02:00:00Z" }] },
-  { id: "R3", semester: SEM, prodiId: "d3-tlm", kodeMk: "", namaMk: "MK di luar SIAKAD", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-10-05T02:00:00Z", status: "disetujui", telaah: Object.assign({}, telaah, { keputusan: "disetujui", template: "sesuai", cek: Array(13).fill(true), skor: 100 }), catatanPimpinan: [{ jabatanKey: "direktur", jabatan: "Direktur", catatan: "Baik" }] }
-  ,{ id: "R4", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM104", namaMk: "Kimia Klinik", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-07T02:00:00Z", disetorAt: "2026-10-07T02:00:00Z", status: "diajukan", catatanPimpinan: [], milikSendiri: false }
+  { id: "R3", semester: SEM, prodiId: "d3-tlm", kodeMk: "", namaMk: "MK di luar SIAKAD", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-05T02:00:00Z", disetorAt: "2026-10-05T02:00:00Z", status: "disetujui", terkunci: true, telaah: Object.assign({}, telaah, { keputusan: "disetujui", template: "sesuai", cek: Array(13).fill(true), skor: 100 }), catatanPimpinan: [{ jabatanKey: "direktur", jabatan: "Direktur", catatan: "Baik" }] }
+  ,{ id: "R4", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM104", namaMk: "Kimia Klinik", sks: "2", nipDosen: "0902", namaDosen: "Dosen B", versi: 1, diunggahAt: "2026-10-07T02:00:00Z", disetorAt: "2026-10-07T02:00:00Z", status: "diajukan", terkunci: false, catatanPimpinan: [], milikSendiri: false }
 ];
 const KK = [
-  { id: "KK1", jenis: "kontrak", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", nipDosen: "0901", namaDosen: "Dosen A", versi: 1, diunggahAt: "2026-10-02T02:00:00Z", disetorAt: "2026-10-02T02:00:00Z", status: "diajukan", cekDosen: [], catatanPimpinan: [], riwayat: [{ aksi: "unggah", versi: 1, oleh: "Dosen A", waktu: "2026-10-02T02:00:00Z" }] }
+  { id: "KK1", jenis: "kontrak", semester: SEM, prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", nipDosen: "0901", namaDosen: "Dosen A", versi: 1, diunggahAt: "2026-10-02T02:00:00Z", disetorAt: "2026-10-02T02:00:00Z", status: "diajukan", terkunci: false, cekDosen: [], catatanPimpinan: [], riwayat: [{ aksi: "unggah", versi: 1, oleh: "Dosen A", waktu: "2026-10-02T02:00:00Z" }] }
 ];
 const MK = [
   { prodiId: "d3-tlm", kodeMk: "TLM101", namaMk: "Anatomi Fisiologi", sks: "3", semesterMk: "I", namaDosen: "Dosen A", nidn: ["0901"] },
@@ -116,6 +116,8 @@ const kontrasJs = () => {
   catat(posts.length === 1 && posts[0].file && posts[0].file.mime === "application/pdf" && posts[0].cekDosen.length === 13, "Dosen: unggah PDF valid terkirim lengkap");
   const tim = pg.locator("tr", { hasText: "Kimia Klinik" });
   catat(await tim.locator("text=Tim pengajar").count() === 1 && await tim.locator("[data-hapus]").count() === 0 && await tim.locator("[data-ubah]").count() === 1, "Dosen: RPS tim pengajar tampil (tanpa tombol Hapus, bisa unggah perbaikan)");
+  const kc = pg.locator("tr", { hasText: "MK di luar SIAKAD" });
+  catat(await kc.locator(".badge", { hasText: "Terkunci" }).count() === 1 && await kc.locator("[data-ubah]").count() === 0 && await kc.locator("[data-hapus]").count() === 0 && await kc.locator("[data-lihat]").count() === 1, "Dosen: RPS terkunci hanya dapat dilihat");
   /* alur perbaikan: masukan Kaprodi (R1 perlu revisi) dan masukan Kajur setelah unggahan terakhir (R2) */
   await pg.$$eval(".modal-bg", e => e.forEach(x => x.remove()));
   catat(await pg.locator("text=RPS yang perlu diperbaiki (2)").count() === 1, "Dosen: 2 RPS perlu diperbaiki (masukan Kaprodi dan Ketua Jurusan) tampil");
@@ -144,6 +146,14 @@ const kontrasJs = () => {
   await pg.fill("#tCat", "Perbaiki CPMK"); await pg.click("#tRev"); await tunggu(pg, 600);
   catat(posts.length === 1 && posts[0].keputusan === "revisi" && posts[0].cek.length === 13 && posts[0].prodiId === "d3-tlm", "Kaprodi: revisi terkirim");
   await pg.$$eval(".modal-bg", e => e.forEach(x => x.remove()));
+  /* kunci dan buka kunci */
+  const kr = pg.locator("tr", { hasText: "MK di luar SIAKAD" }), kt = pg.locator("tr", { hasText: "Kimia Klinik" });
+  catat(await kr.locator("button", { hasText: "Ubah keputusan" }).count() === 1 && await kr.locator("[data-kunci]").textContent() === "Buka kunci" && await kt.locator("[data-kunci]").textContent() === "Kunci", "Kaprodi: tombol Ubah keputusan, Buka kunci, dan Kunci tampil sesuai keadaan");
+  posts = []; await kr.locator("[data-kunci]").click(); await tunggu(pg, 900);
+  catat(posts.length === 1 && posts[0].action === "rpsKunci" && posts[0].id === "R3" && posts[0].kunci === false && posts[0].prodiId === "d3-tlm", "Kaprodi: Buka kunci terkirim — " + pg._dialog);
+  posts = []; await kt.locator("[data-kunci]").click(); await tunggu(pg, 900);
+  catat(posts.length === 1 && posts[0].id === "R4" && posts[0].kunci === true, "Kaprodi: Kunci terkirim — " + pg._dialog);
+  catat(await pg.locator("tr", { hasText: "Patofisiologi" }).locator("[data-kunci]").count() === 0, "Kaprodi: server lama (tanpa data kunci) tidak menampilkan tombol kunci");
   const pertama = await pg.$eval("table tbody tr td b", e => e.textContent);
   catat(["Patofisiologi", "Kimia Klinik"].includes(pertama), "Kaprodi: unggahan perbaikan (menunggu telaah) di urutan teratas — " + pertama);
   catat(await pg.locator("button", { hasText: "Telaah ulang" }).count() === 1, "Kaprodi: tombol Telaah ulang untuk unggahan perbaikan");
@@ -224,6 +234,9 @@ const kontrasJs = () => {
   pg = await buka(b, SES.prodi, "#/rps/kontrak");
   await pg.locator("[data-telaah]").first().click(); await tunggu(pg);
   catat(await pg.locator(".modal >> text=Keselarasan dengan RPS").count() === 1 && await pg.$$eval(".modal [data-c]", e => e.length) === 10, "Kontrak: telaah Kaprodi memakai keselarasan dengan RPS dan 10 komponen");
+  await pg.click("#tX"); posts = []; await pg.locator("[data-kunci]").first().click(); await tunggu(pg, 900);
+  catat(posts.length === 1 && posts[0].action === "rpsKunci" && posts[0].jenis === "kontrak" && posts[0].kunci === true, "Kontrak: Kaprodi mengunci kontrak kuliah");
+  await pg.locator("[data-telaah]").first().click(); await tunggu(pg);
   posts = []; await pg.click('#tTpl button[data-v="sebagian"]'); await pg.fill("#tCat", "Bobot penilaian belum sama dengan RPS"); await pg.click("#tRev"); await tunggu(pg, 600);
   catat(posts.length === 1 && posts[0].jenis === "kontrak" && posts[0].cek.length === 10 && posts[0].keputusan === "revisi", "Kontrak: Kaprodi mengembalikan kontrak kuliah untuk revisi");
   catat(pg._err.length === 0, "Kontrak: tanpa galat JS " + pg._err.join("|"));

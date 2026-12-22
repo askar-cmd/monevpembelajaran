@@ -8,6 +8,8 @@
  *   "Disetujui" atau "Perlu revisi" (dengan catatan untuk dosen).
  *   Bila pengampu atau pengembangnya Ketua Program Studi sendiri, penelaahnya Ketua Jurusan
  *   (server menandai dokumen itu dengan penelaahKajur).
+ * - Dokumen yang disetujui otomatis terkunci: dosen tidak dapat mengubahnya sampai penelaah membuka kunci
+ *   atau mengubah keputusan menjadi "Perlu revisi". Penegakannya di server (Code.gs: terkunci_).
  * - Ketua Jurusan dan pimpinan memantau rekap dan memberi catatan.
  * - Kapusbangdik mengimpor daftar mata kuliah berjalan (dari SIAKAD) dan
  *   mengelola daftar dosen; Ketua Jurusan/Ketua Program Studi untuk jurusannya.
@@ -151,8 +153,12 @@
   /* Masukan yang belum ditindaklanjuti dosen: keputusan "Perlu revisi" dari Ketua Program Studi, atau catatan
    * Ketua Jurusan/pimpinan yang ditulis setelah unggahan terakhir. Dosen menindaklanjuti dengan mengunggah versi baru. */
   const setelahUnggah = (c, x) => !!(c && c.catatan && (!x.diunggahAt || String(c.waktu || "") > String(x.diunggahAt)));
-  const masukanBaru = x => !!x && (x.status === "revisi" || setelahUnggah(x.catatanKajur, x) || (x.catatanPimpinan || []).some(c => setelahUnggah(c, x)));
-  const LABEL_RIWAYAT = { unggah: "Diunggah", "ubah data": "Data diubah", disetujui: "Disetujui penelaah", "perlu revisi": "Dikembalikan untuk revisi" };
+  const masukanBaru = x => !!x && !terkunci(x) && adaMasukan(x);
+  /* Kunci: server mengirim terkunci (true/false); server versi lama tidak mengirimnya, sehingga tombol kunci tidak tampil */
+  const terkunci = x => !!x && x.terkunci === true;
+  const kunciBadge = x => terkunci(x) ? ' <span class="badge b-mute" title="Dosen tidak dapat mengubah dokumen ini">Terkunci</span>' : x && x.terkunci === false && x.status === "disetujui" ? ' <span class="badge b-warn" title="Dosen dapat mengunggah versi baru">Kunci dibuka</span>' : "";
+  const adaMasukan = x => (x.status === "revisi" || setelahUnggah(x.catatanKajur, x) || (x.catatanPimpinan || []).some(c => setelahUnggah(c, x)));
+  const LABEL_RIWAYAT = { unggah: "Diunggah", "ubah data": "Data diubah", disetujui: "Disetujui penelaah", "perlu revisi": "Dikembalikan untuk revisi", dikunci: "Dikunci", "kunci dibuka": "Kunci dibuka" };
   function lihatRiwayat(x) {
     const r = (x.riwayat || []).slice().reverse();
     const bg = modal(`<h2>Riwayat ${D().nama}</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(namaProdi(x.prodiId))} · ${esc(x.namaDosen)}</p>
@@ -211,9 +217,9 @@
         <div class="tbl-wrap"><table><thead><tr><th>Program studi</th><th>Kode</th><th>Mata kuliah</th><th>sks</th><th>Dosen pengampu</th><th></th></tr></thead><tbody>
         ${belum.map((k, i) => `<tr><td>${esc(kodeProdi(k.prodiId))}</td><td>${esc(k.kodeMk)}</td><td>${esc(k.namaMk)}</td><td>${esc(k.sks)}</td><td>${esc(k.namaDosen)}</td><td><button class="btn sm" data-mk="${i}">Unggah ${D().nama}</button></td></tr>`).join("")}</tbody></table></div></div>` : ""}
       <div class="card"><h3>${D().Nama} yang telah diunggah</h3>${rps.length ? `<div class="tbl-wrap"><table><thead><tr><th>Mata kuliah</th><th>Program studi</th><th>Tanggal penyetoran</th><th>Status</th><th>${D().tplKolom}</th><th class="num">Skor telaah</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead><tbody>
-        ${rps.map(x => `<tr><td><b>${esc(x.namaMk)}</b><br><small class="muted">${esc(x.kodeMk)} · ${esc(x.sks)} sks · semester ${esc(x.semesterMk || "-")}</small>${x.milikSendiri === false ? `<br><span class="badge b-kmk">Tim pengajar</span> <small class="muted">diunggah oleh ${esc(x.namaDosen)}</small>` : ""}</td><td>${esc(namaProdi(x.prodiId))}</td><td>${setorHtml(x)}</td><td>${badge(x.status)}</td><td>${tplBadge(x)}</td><td class="num">${skor(x) === null ? "–" : fmt(skor(x), 1) + "%"}</td><td>${catatanBlok(x) || '<span class="muted">–</span>'}</td>
-          <td class="no-print"><div class="row nowrap"><button class="btn sm ghost" data-lihat="${x.id}">Lihat</button><button class="btn sm" data-ubah="${x.id}">${masukanBaru(x) ? "Unggah perbaikan" : "Perbarui"}</button><button class="btn sm ghost" data-riwayat="${x.id}">Riwayat</button>${x.status !== "disetujui" && x.milikSendiri !== false ? `<button class="btn sm danger" data-hapus="${x.id}">Hapus</button>` : ""}</div></td></tr>`).join("")}
-        </tbody></table></div>` : `<p class="muted">Belum ada ${D().nama} yang diunggah untuk semester ini.</p>`}</div>`;
+        ${rps.map(x => `<tr><td><b>${esc(x.namaMk)}</b><br><small class="muted">${esc(x.kodeMk)} · ${esc(x.sks)} sks · semester ${esc(x.semesterMk || "-")}</small>${x.milikSendiri === false ? `<br><span class="badge b-kmk">Tim pengajar</span> <small class="muted">diunggah oleh ${esc(x.namaDosen)}</small>` : ""}</td><td>${esc(namaProdi(x.prodiId))}</td><td>${setorHtml(x)}</td><td>${badge(x.status)}${kunciBadge(x)}</td><td>${tplBadge(x)}</td><td class="num">${skor(x) === null ? "–" : fmt(skor(x), 1) + "%"}</td><td>${catatanBlok(x) || '<span class="muted">–</span>'}</td>
+          <td class="no-print"><div class="row nowrap"><button class="btn sm ghost" data-lihat="${x.id}">Lihat</button>${terkunci(x) ? "" : `<button class="btn sm" data-ubah="${x.id}">${masukanBaru(x) ? "Unggah perbaikan" : "Perbarui"}</button>`}<button class="btn sm ghost" data-riwayat="${x.id}">Riwayat</button>${x.status !== "disetujui" && !terkunci(x) && x.milikSendiri !== false ? `<button class="btn sm danger" data-hapus="${x.id}">Hapus</button>` : ""}</div></td></tr>`).join("")}
+        </tbody></table></div>${rps.some(terkunci) ? `<p class="hint">${D().Nama} berlabel <b>Terkunci</b> tidak dapat diubah. Bila berkasnya salah atau perlu diperbaiki, hubungi Ketua Program Studi (atau Ketua Jurusan bila pengampunya Ketua Program Studi) untuk membuka kunci.</p>` : ""}` : `<p class="muted">Belum ada ${D().nama} yang diunggah untuk semester ini.</p>`}</div>`;
     bindSem(view);
     const ulang = () => view();
     $("#rBaru").onclick = () => formUnggah(null, null, ulang);
@@ -310,16 +316,24 @@
     if (!rows.length) return `<p class="muted">Belum ada mata kuliah maupun ${D().nama} untuk semester ini.</p>`;
     return `<div class="tbl-wrap"><table><thead><tr><th>Mata kuliah</th><th>Dosen</th><th>Tanggal penyetoran</th><th>Status</th><th>${D().tplKolom}</th><th class="num">Skor</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead><tbody>
       ${rows.map((r, i) => { const x = r.rps, k = r.mk || x; return `<tr><td><b>${esc(k.namaMk)}</b><br><small class="muted">${esc(kodeProdi(k.prodiId))} · ${esc(k.kodeMk)} · ${esc(k.sks)} sks${k.semesterMk ? " · smt " + esc(k.semesterMk) : ""}${r.mk ? "" : " · di luar daftar SIAKAD"}</small></td>
-        <td>${esc(x ? x.namaDosen : (r.mk.namaDosen || "-"))}${x && x.dosenTim ? `<br><small class="muted">${esc(x.dosenTim)}</small>` : ""}</td><td>${setorHtml(x)}</td><td>${badge(x && x.status)}${x && x.status === "diajukan" && x.telaah ? `<br><small class="muted">perbaikan v${esc(x.versi)}</small>` : ""}</td><td>${tplBadge(x)}</td>
+        <td>${esc(x ? x.namaDosen : (r.mk.namaDosen || "-"))}${x && x.dosenTim ? `<br><small class="muted">${esc(x.dosenTim)}</small>` : ""}</td><td>${setorHtml(x)}</td><td>${badge(x && x.status)}${kunciBadge(x)}${x && x.status === "diajukan" && x.telaah ? `<br><small class="muted">perbaikan v${esc(x.versi)}</small>` : ""}${terkunci(x) && adaMasukan(x) ? '<br><small class="muted">ada masukan baru; buka kunci bila perlu diperbaiki</small>' : ""}</td><td>${tplBadge(x)}</td>
         <td class="num">${x && skor(x) !== null ? fmt(skor(x), 1) + "%" : "–"}</td><td>${x ? catatanBlok(x) || '<span class="muted">–</span>' : ""}</td>
-        <td class="no-print">${x ? `<div class="row nowrap"><button class="btn sm ghost" data-lihat="${x.id}">Lihat</button>${telaah && telaah(x) ? `<button class="btn sm" data-telaah="${i}">${x.status === "diajukan" && x.telaah ? "Telaah ulang" : "Telaah"}</button>` : x.penelaahKajur ? '<span class="badge b-kmk">Ditelaah Ketua Jurusan</span>' : ""}${catat ? `<button class="btn sm ghost" data-catat="${i}">Masukan</button>` : ""}<button class="btn sm ghost" data-riwayat="${i}">Riwayat</button></div>` : ""}</td></tr>`; }).join("")}
+        <td class="no-print">${x ? `<div class="row nowrap"><button class="btn sm ghost" data-lihat="${x.id}">Lihat</button>${telaah && telaah(x) ? `<button class="btn sm" data-telaah="${i}">${x.status === "diajukan" && x.telaah ? "Telaah ulang" : x.status === "disetujui" ? "Ubah keputusan" : "Telaah"}</button>${terkunci(x) ? `<button class="btn sm ghost" data-kunci="${i}">Buka kunci</button>` : x.terkunci === false && x.status !== "revisi" ? `<button class="btn sm ghost" data-kunci="${i}">Kunci</button>` : ""}` : x.penelaahKajur ? '<span class="badge b-kmk">Ditelaah Ketua Jurusan</span>' : ""}${catat ? `<button class="btn sm ghost" data-catat="${i}">Masukan</button>` : ""}<button class="btn sm ghost" data-riwayat="${i}">Riwayat</button></div>` : ""}</td></tr>`; }).join("")}
       </tbody></table></div>`;
   }
   function bindAksi(body, rows, ulang) {
     body.querySelectorAll("[data-lihat]").forEach(b => b.onclick = () => bukaBerkas({ action: "rpsBerkas", id: b.dataset.lihat }));
     body.querySelectorAll("[data-telaah]").forEach(b => b.onclick = () => formTelaah(rows[+b.dataset.telaah].rps, ulang));
+    body.querySelectorAll("[data-kunci]").forEach(b => b.onclick = () => ubahKunci(rows[+b.dataset.kunci].rps, ulang));
     body.querySelectorAll("[data-catat]").forEach(b => b.onclick = () => formCatatan(rows[+b.dataset.catat].rps, ulang));
     body.querySelectorAll("[data-riwayat]").forEach(b => b.onclick = () => lihatRiwayat(rows[+b.dataset.riwayat].rps));
+  }
+  async function ubahKunci(x, selesai) {
+    const kunci = !terkunci(x);
+    if (!confirm(kunci ? `Kunci ${D().nama} ${x.namaMk}? Dosen tidak dapat mengubah atau menghapusnya sampai kunci dibuka.`
+      : `Buka kunci ${D().nama} ${x.namaMk}? Dosen dapat mengunggah versi baru, dan setelah itu ${D().nama} perlu ditelaah lagi.`)) return;
+    try { await kirim({ action: "rpsKunci", id: x.id, prodiId: x.prodiId, kunci }); toast(kunci ? `${D().Nama} dikunci.` : `Kunci dibuka. Sampaikan kepada dosen agar mengunggah berkas yang benar.`, 4500); selesai(); }
+    catch (e) { toast(e.message, 5000); }
   }
   function formTelaah(x, selesai) {
     const awal = x.telaah && x.telaah.cek && x.telaah.cek.length ? x.telaah.cek : (x.cekDosen || []);
@@ -333,6 +347,7 @@
       <div style="display:grid;gap:4px">${D().komponen.map((k, i) => `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" data-c="${i}" style="width:auto;margin-top:3px" ${awal[i] ? "checked" : ""}><span>${i + 1}. ${esc(k.l)}${i < D().wajib ? "" : ' <span class="badge b-kmk">mutu</span>'}</span></label>`).join("")}</div>
       <p id="tSkor" class="hint"></p>
       <label class="field"><span>Catatan untuk dosen (wajib bila perlu revisi)</span><textarea id="tCat" rows="4">${esc(x.telaah ? x.telaah.catatan : "")}</textarea></label>
+      <p class="hint"><b>Setujui</b> sekaligus mengunci ${D().nama} sehingga dosen tidak dapat mengubahnya. <b>Perlu revisi</b> membuka kunci dan mengembalikannya kepada dosen.</p>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" id="tX">Batal</button><button class="btn danger" id="tRev">Perlu revisi</button><button class="btn" id="tOk">Setujui</button></div>`);
     let tpl = x.telaah ? x.telaah.template || "" : "";
     bg.querySelectorAll("#tTpl button").forEach(b => b.onclick = () => { tpl = b.dataset.v; bg.querySelectorAll("#tTpl button").forEach(c => c.classList.toggle("on", c === b)); });
@@ -347,7 +362,7 @@
       if (keputusan === "revisi" && catatan.length < 5) return toast("Tuliskan catatan perbaikan untuk dosen.");
       if (keputusan === "disetujui" && tpl === "tidak" && !confirm(`${D().Nama} dinilai tidak sesuai ${D().tplNama}. Tetap setujui?`)) return;
       if (keputusan === "disetujui" && cek.slice(0, D().wajib).some(v => !v) && !confirm(`Ada komponen minimal ${D().nama} yang belum terpenuhi. Tetap setujui?`)) return;
-      try { await kirim({ action: "rpsTelaah", id: x.id, prodiId: x.prodiId, template: tpl, cek, keputusan, catatan }); bg.remove(); toast(keputusan === "disetujui" ? `${D().Nama} disetujui.` : `${D().Nama} dikembalikan kepada dosen untuk direvisi.`); selesai(); }
+      try { await kirim({ action: "rpsTelaah", id: x.id, prodiId: x.prodiId, template: tpl, cek, keputusan, catatan }); bg.remove(); toast(keputusan === "disetujui" ? `${D().Nama} disetujui dan dikunci.` : `${D().Nama} dikembalikan kepada dosen untuk direvisi.`); selesai(); }
       catch (e) { toast(e.message, 5000); }
     };
     $("#tOk", bg).onclick = () => simpan("disetujui"); $("#tRev", bg).onclick = () => simpan("revisi");
@@ -356,7 +371,7 @@
     const ses = Session.get();
     const lama = ses.role === "kajur" ? (x.catatanKajur || {}).catatan : ((x.catatanPimpinan || []).find(c => c.jabatanKey === ses.jabatanKey) || {}).catatan;
     const bg = modal(`<h2>Masukan ${esc(ses.jabatan || "")}</h2><p class="muted"><b>${esc(x.namaMk)}</b> · ${esc(namaProdi(x.prodiId))} · ${esc(x.namaDosen)}</p>${catatanBlok(x)}
-      <p class="hint" style="margin-top:8px">Masukan Anda tampil pada halaman "${D().Judul} Saya" dosen pengampu sebagai ${D().nama} yang perlu diperbaiki, sehingga dosen dapat mengunggah perbaikan. Keputusan Disetujui/Perlu revisi ditetapkan Ketua Program Studi, atau Ketua Jurusan bila pengampunya Ketua Program Studi.</p>
+      <p class="hint" style="margin-top:8px">Masukan Anda tampil pada halaman "${D().Judul} Saya" dosen pengampu sebagai ${D().nama} yang perlu diperbaiki, sehingga dosen dapat mengunggah perbaikan. ${terkunci(x) ? `<b>${D().Nama} ini terkunci</b>: masukan Anda tetap terbaca, tetapi dosen baru dapat mengunggah perbaikan setelah penelaah membuka kunci. ` : ""}Keputusan Disetujui/Perlu revisi ditetapkan Ketua Program Studi, atau Ketua Jurusan bila pengampunya Ketua Program Studi.</p>
       <label class="field" style="margin-top:8px"><span>Masukan Anda untuk dosen dan Ketua Program Studi (kosongkan untuk menghapus)</span><textarea id="cIsi" rows="4">${esc(lama || "")}</textarea></label>
       <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" id="cX">Batal</button><button class="btn" id="cGo">Simpan catatan</button></div>`, 640);
     $("#cX", bg).onclick = () => bg.remove();
