@@ -100,7 +100,7 @@ apiUrl: "https://script.google.com/macros/s/XXXXXXXX/exec",
 |---|---|---|
 | Ketua Program Studi | `prodiId` | mengisi instrumen program studinya pada semester yang dibuka |
 | Ketua Jurusan | `jurusan:<nama jurusan>` | dashboard program studi di jurusannya + Catatan Ketua Jurusan |
-| Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu | `pimpinan:direktur`, `pimpinan:wadir1`, `pimpinan:kapusmutu` | seluruh dashboard dan laporan + catatan pimpinan |
+| Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat | `pimpinan:direktur`, `pimpinan:wadir1`, `pimpinan:kapusmutu`, `pimpinan:kapusppm` | seluruh dashboard dan laporan + catatan pimpinan |
 | Kepala Pusat Pengembangan Pendidikan | `pimpinan:kapusbangdik` | seperti pimpinan + mencatat pergantian pejabat (menu Pejabat) |
 | Admin (darurat) | kunci admin | seluruh akses; dipakai bila akun pejabat bermasalah |
 

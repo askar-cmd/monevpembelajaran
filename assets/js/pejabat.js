@@ -26,7 +26,7 @@
     const r = { prodi: {}, jurusan: {}, pimpinan: {} };
     const SKURL = "https://drive.google.com/file/d/1s7SwjF_JmmY0zShJ0iQnz9aS3AFKYZi5/view?usp=drive_link";
     const SKSRC = "SK Direktur Poltekkes Kemenkes Makassar Nomor KP.03.01/F.XII/4760/2026 (pejabat pengelola periode 2026-2030)";
-    const DALAM_SK = ["kapusbangdik", "kapusmutu", "wadir1"]; /* NIP tidak ditulis di repositori; NIP berasal dari server setelah login */
+    const DALAM_SK = ["kapusbangdik", "kapusmutu", "kapusppm", "wadir1"]; /* NIP tidak ditulis di repositori; NIP berasal dari server setelah login */
     const SKURL2023 = "https://drive.google.com/file/d/1-2mgiY20ap6wIIHOEMtAD4ez7vV4OAi4/view?usp=drive_link";
     const SKSRC2023 = "SK Direktur Poltekkes Kemenkes Makassar Nomor KP.03.01/2.1/0395/2023 (periode 2023-2026)";
     const SKURL2022DIR = "https://drive.google.com/file/d/1029NarD9V7jixnyX3kzyxRbjkBtCLWwL/view?usp=drive_link";

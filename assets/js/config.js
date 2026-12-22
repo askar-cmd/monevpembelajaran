@@ -79,13 +79,15 @@ window.MONEV_CONFIG = {
     direktur: "Direktur",
     wadir1: "Wakil Direktur I Bidang Akademik",
     kapusbangdik: "Kepala Pusat Pengembangan Pendidikan",
-    kapusmutu: "Kepala Pusat Penjaminan Mutu"
+    kapusmutu: "Kepala Pusat Penjaminan Mutu",
+    kapusppm: "Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat"
   },
   pimpinanAwal: [
     { kunci: "direktur", nama: "Addi Mardi Harnanto, MN" },
     { kunci: "wadir1", nama: "Dr. Siti Nurul Fajriah, S.Pd., S.Ft.Physio., M.Kes" },
     { kunci: "kapusbangdik", nama: "M. Askar, S.Kep., Ns., M.Kes" },
-    { kunci: "kapusmutu", nama: "Zaenab, SKM., M.Kes" }
+    { kunci: "kapusmutu", nama: "Zaenab, SKM., M.Kes" },
+    { kunci: "kapusppm", nama: "Adriyani Adam, SKM., M.Kes" }
   ],
 
   /* Pergantian pejabat yang diinformasikan Kapusbangdik (NIP hanya tersimpan di server).
