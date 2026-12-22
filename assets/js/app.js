@@ -96,12 +96,12 @@
   }
 
   /* Satu pintu masuk: NIP pejabat yang sedang menjabat + PIN. Server mengenali peran dari NIP:
-   * Ketua Program Studi, Ketua Jurusan, atau pimpinan (Direktur, Wakil Direktur I, Kapus Penjaminan Mutu, Kapusbangdik).
+   * Ketua Program Studi, Ketua Jurusan, atau pimpinan (Direktur, Wakil Direktur I, Kapus Penjaminan Mutu, Kapus Penelitian dan Pengabdian kepada Masyarakat, Kapusbangdik).
    * Kunci admin hanya untuk akses darurat. */
   function loginModal(roleHint, cb) {
     const ket = { prodi: "Ketua Program Studi untuk mengisi instrumen", pimpinan: "pimpinan untuk menulis catatan dan arahan", kajur: "Ketua Jurusan" }[roleHint] || "";
     modal(`<h2>Masuk</h2><p class="muted">Pejabat masuk dengan <b>NIP</b> dan <b>PIN</b>${ket ? " sebagai " + ket : ""}; peran dikenali otomatis dari NIP pejabat yang sedang menjabat
-      (Ketua Program Studi, Ketua Jurusan, Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, atau Kepala Pusat Pengembangan Pendidikan).
+      (Ketua Program Studi, Ketua Jurusan, Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat, atau Kepala Pusat Pengembangan Pendidikan).
       <b>Dosen</b> masuk dengan <b>NIDN</b> dan PIN (PIN awal 123456) untuk mengunggah RPS. Lupa PIN: hubungi Pusbangdik.</p>
       <div id="lgS"><label class="field"><span>NIP (pejabat) atau NIDN (dosen)</span><input id="lgNip" inputmode="numeric" autocomplete="username" placeholder="NIP 18 digit atau NIDN 10 digit"></label>
       <label class="field" style="margin-top:8px"><span>PIN</span><input type="password" id="lgPin" inputmode="numeric" autocomplete="current-password"></label></div>
@@ -408,7 +408,7 @@
     const blokLain = lainnya.map(e => `<div style="margin:0 0 10px;padding:8px 10px;border-left:3px solid var(--kmk);background:var(--bg)"><b>${esc(e.jabatan)}</b>${e.waktu ? ` <small class="muted">· ${esc(new Date(e.waktu).toLocaleDateString("id-ID"))}</small>` : ""}<div style="white-space:pre-wrap;margin-top:2px">${esc(e.catatan)}</div></div>`).join("");
     const pimpinan = `<div class="card no-print"><h3>Catatan dan arahan pimpinan</h3>${blokLain}
       ${bolehP ? `<textarea id="catP" placeholder="Arahan tindak lanjut pimpinan untuk program studi ini...">${esc(isiP)}</textarea>
-      <div class="row" style="margin-top:8px;justify-content:space-between"><span class="hint">${ses && ses.role === "pimpinan" ? "Ditulis sebagai " + esc(ses.jabatan) + (srv ? "; catatan pimpinan lain tidak berubah" : "") : "Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, dan Kepala Pusat Pengembangan Pendidikan"}</span><button class="btn" data-savecat="pimpinan">Simpan catatan</button></div>`
+      <div class="row" style="margin-top:8px;justify-content:space-between"><span class="hint">${ses && ses.role === "pimpinan" ? "Ditulis sebagai " + esc(ses.jabatan) + (srv ? "; catatan pimpinan lain tidak berubah" : "") : "Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat, dan Kepala Pusat Pengembangan Pendidikan"}</span><button class="btn" data-savecat="pimpinan">Simpan catatan</button></div>`
         : (srv ? (blokLain ? "" : '<p class="muted">Belum ada catatan pimpinan.</p>') : `<p style="white-space:pre-wrap">${isiP ? esc(isiP) : '<span class="muted">Belum ada catatan pimpinan.</span>'}</p>`)}</div>`;
     if (!srv) return pimpinan;
     const isiK = rec.catatanKajur || "";
@@ -628,7 +628,7 @@
         <li><b>Kapusbangdik</b> menambah dokumen dengan <b>Tambah dokumen</b> (unggah PDF, Word, Excel, atau PowerPoint maks. 10 MB, atau tempel tautan), serta mengubah, menyembunyikan, mengurutkan (▲ ▼), dan menghapusnya. Tombol <b>Kelola kategori</b> untuk menambah, mengganti nama, mengurutkan, dan menghapus kategori; kategori yang masih berisi dokumen tidak dapat dihapus.</li>
       </ol></div>
       <div class="card"><h3>Untuk Pimpinan / Pusbangdik</h3><ol>
-        <li>Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, dan Kepala Pusat Pengembangan Pendidikan masuk dengan <b>NIP</b> dan <b>PIN</b>.</li>
+        <li>Direktur, Wakil Direktur I, Kepala Pusat Penjaminan Mutu, Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat, dan Kepala Pusat Pengembangan Pendidikan masuk dengan <b>NIP</b> dan <b>PIN</b>.</li>
         <li><b>Dashboard 20 Program Studi</b>: filter menurut semester, jenjang (D-III / Sarjana Terapan / Profesi), dan jurusan.</li>
         <li>Telaah <b>Peringatan dini</b> (merah = prioritas pembahasan rapat monitoring dan evaluasi).</li>
         <li>Buka <b>Dashboard Program Studi</b> untuk rincian, bandingkan dengan semester lalu, dan tulis <b>catatan pimpinan</b>.</li>

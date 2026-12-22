@@ -75,4 +75,17 @@ r = P(Object.assign({ action: "resetPinAkun", akun: "pimpinan:direktur" }, A)); 
 r = P(Object.assign({ action: "resetPinAkun", akun: "tidak-ada" }, A)); cek("akun tak dikenal ditolak", !r.ok, r);
 r = P(Object.assign({ action: "dosenResetPin", nidn: "0912000111" }, A)); cek("dosenResetPin oleh Kapusbangdik → 123456", r.ok && pinDosen("0912000111") === "123456", r);
 cek("reset tercatat di Log", sheets.Log.d.filter(x => x[1] === "reset-pin").length === 4);
+
+/* jabatan pimpinan yang ditambahkan sesudah setup(): akun dibuat saat pejabat disimpan, hak sama dengan Kapus Penjaminan Mutu */
+const NIP_R = "197001012000012001";
+sheets.Akun.d = sheets.Akun.d.filter(x => x[0] !== "pimpinan:kapusppm");
+const data = G(Object.assign({ action: "pejabat" }, A)).data;
+["pimpinan", "jurusan", "prodi"].forEach(t => Object.keys(data[t]).forEach(k => data[t][k].forEach((e, i) => { if (!e.nip) e.nip = "1970010120000120" + (10 + Object.keys(data[t]).indexOf(k)); })));
+data.pimpinan.kapusppm[0].nip = NIP_R;
+r = P(Object.assign({ action: "pejabatSave", data }, A)); cek("simpan pejabat membuat akun Kapus Penelitian dan Pengabmas", r.ok && pinAkun("pimpinan:kapusppm") === "123456", r);
+r = P(Object.assign({ action: "pejabatSave", data }, A)); cek("simpan ulang tidak menggandakan akun", r.ok && sheets.Akun.d.filter(x => x[0] === "pimpinan:kapusppm").length === 1, r);
+r = G({ action: "auth", nip: NIP_R, pin: "123456" }); cek("login pertama Kapus Penelitian dan Pengabmas wajib ganti PIN", r.ok && r.role === "pimpinan" && r.jabatanKey === "kapusppm" && r.wajibGantiPin, r);
+r = P({ action: "gantiPin", nip: NIP_R, pin: "123456", pinBaru: "314159" }); cek("ganti PIN berhasil", r.ok, r);
+r = G({ action: "kurikulumList", nip: NIP_R, pin: "314159" }); cek("dapat membaca seluruh data sebagai pimpinan", r.ok && r.peran === "pimpinan", r);
+r = G({ action: "akunPinList", nip: NIP_R, pin: "314159" }); cek("tidak dapat membuka Akun dan PIN", !r.ok, r);
 console.log(gagal ? "\n" + gagal + " UJI GAGAL" : "\nSEMUA UJI LOLOS"); process.exit(gagal ? 1 : 0);

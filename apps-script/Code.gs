@@ -5,7 +5,7 @@
  * Penyimpanan: Google Sheet (sheet "Akun", "Isian", "Pejabat", "CatatanKajur", "Log").
  * Login: NIP pejabat yang sedang menjabat + PIN (PIN awal 123456 wajib diganti).
  *   Ketua Program Studi → isi instrumen; Ketua Jurusan → dashboard jurusannya + catatan;
- *   Direktur, Wakil Direktur I, Kapus Penjaminan Mutu, Kapusbangdik → seluruh dashboard + catatan pimpinan;
+ *   Direktur, Wakil Direktur I, Kapus Penjaminan Mutu, Kapus Penelitian dan Pengabdian kepada Masyarakat, Kapusbangdik → seluruh dashboard + catatan pimpinan;
  *   Kapusbangdik juga mencatat pergantian pejabat. Kunci admin (ADMIN_KEY) = akses darurat.
  * Cara pasang: lihat README.md bagian "Mengaktifkan server".
  *   1. Buat Google Sheet baru → Ekstensi → Apps Script → tempel berkas ini.
@@ -26,14 +26,15 @@ const PRODI = [
 ];
 const JURUSAN = ["Keperawatan", "Kebidanan", "Farmasi", "Fisioterapi", "Gizi", "Kesehatan Lingkungan", "Teknologi Laboratorium Medis", "Kesehatan Gigi"];
 /* Jabatan pimpinan yang dapat login (kunci dipakai pada sheet Pejabat tipe "pimpinan" dan sheet Akun "pimpinan:<kunci>") */
-const PIMPINAN = { direktur: "Direktur", wadir1: "Wakil Direktur I Bidang Akademik", kapusbangdik: "Kepala Pusat Pengembangan Pendidikan", kapusmutu: "Kepala Pusat Penjaminan Mutu" };
+const PIMPINAN = { direktur: "Direktur", wadir1: "Wakil Direktur I Bidang Akademik", kapusbangdik: "Kepala Pusat Pengembangan Pendidikan", kapusmutu: "Kepala Pusat Penjaminan Mutu", kapusppm: "Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat" };
 /* Pimpinan awal (informasi Kapusbangdik, 7 November 2026). NIP tidak ditulis di repositori (publik); NIP diisi melalui
  * menu Pejabat atau langsung pada sheet Pejabat. Ditulis ke sheet Pejabat oleh setup() bila belum ada. */
 const PIMPINAN_AWAL = [
   ["direktur", "Addi Mardi Harnanto, MN", ""],
   ["wadir1", "Dr. Siti Nurul Fajriah, S.Pd., S.Ft.Physio., M.Kes", ""],
   ["kapusbangdik", "M. Askar, S.Kep., Ns., M.Kes", ""],
-  ["kapusmutu", "Zaenab, SKM., M.Kes", ""]
+  ["kapusmutu", "Zaenab, SKM., M.Kes", ""],
+  ["kapusppm", "Adriyani Adam, SKM., M.Kes", ""]
 ];
 const jurusanProdi_ = id => (PRODI.find(p => p[0] === id) || [])[2] || "";
 const CHUNK = 45000; // batas aman isi sel Google Sheets (maks 50.000 karakter)
@@ -48,6 +49,16 @@ const SEMESTER_TERKUNCI = ["genap-2025-2026"];
 function periodeSemester_(sem) {
   const m = /^(ganjil|genap)-(\d{4})-(\d{4})$/.exec(String(sem || "")); if (!m) return null;
   return m[1] === "ganjil" ? { mulai: m[2] + "-08-01", batas: m[3] + "-01-04" } : { mulai: m[3] + "-02-01", batas: m[3] + "-08-04" };
+}
+
+/* Jabatan pimpinan yang ditambahkan sesudah setup() mendapat baris akun ber-PIN awal saat pejabatnya disimpan */
+function lengkapiAkunPimpinan_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName("Akun"), ada = sh.getDataRange().getValues().map(r => String(r[0]));
+  Object.keys(PIMPINAN).forEach(k => {
+    if (ada.indexOf("pimpinan:" + k) >= 0) return;
+    sh.appendRow(["pimpinan:" + k, PIMPINAN[k], PIN_STANDAR, true]);
+    sh.getRange(sh.getLastRow(), 3).setNumberFormat("@").setValue(PIN_STANDAR);
+  });
 }
 
 /* ---------------- setup awal ---------------- */
@@ -87,7 +98,7 @@ function setup() {
   if (pj.getLastRow() < 1) { pj.appendRow(["tipe (prodi/jurusan/pimpinan)", "kunci (prodiId/nama jurusan/jabatan)", "nama", "nip", "mulai (TMT)", "sampai", "nomor SK", "tautan SK", "sumber", "dicatat"]); pj.setFrozenRows(1); }
   const adaPj = pj.getDataRange().getValues().filter(r => r[0] === "pimpinan").map(r => String(r[1]));
   PIMPINAN_AWAL.forEach(a => { if (adaPj.indexOf(a[0]) < 0) {
-    const inSk = (a[0] === "kapusbangdik" || a[0] === "kapusmutu" || a[0] === "wadir1");
+    const inSk = (a[0] === "kapusbangdik" || a[0] === "kapusmutu" || a[0] === "kapusppm" || a[0] === "wadir1");
     pj.appendRow(["pimpinan", a[0], a[1], a[2], inSk ? "2026-07-24" : "", "", inSk ? "KP.03.01/F.XII/4760/2026" : "", inSk ? "https://drive.google.com/file/d/1s7SwjF_JmmY0zShJ0iQnz9aS3AFKYZi5/view?usp=drive_link" : "", inSk ? "SK Direktur Poltekkes Kemenkes Makassar Nomor KP.03.01/F.XII/4760/2026 (pejabat pengelola periode 2026-2030)" : "Informasi Kapusbangdik, 7 November 2026", ""]);
     pj.getRange(pj.getLastRow(), 4).setNumberFormat("@").setValue(a[2]);
   } });
@@ -909,7 +920,7 @@ function upsertKontrol_(sem, pid, tipe, pemberi, catatan) {
 }
 
 /* ---------------- catatan pimpinan per jabatan ---------------- */
-/* Setiap pimpinan (Direktur, Wakil Direktur I, Kapus Penjaminan Mutu, Kapusbangdik) memiliki catatannya sendiri per
+/* Setiap pimpinan (Direktur, Wakil Direktur I, Kapus Penjaminan Mutu, Kapus Penelitian dan Pengabdian kepada Masyarakat, Kapusbangdik) memiliki catatannya sendiri per
  * program studi dan semester (sheet "CatatanPimpinan"), sehingga catatan satu pimpinan tidak menimpa catatan pimpinan lain.
  * Catatan lama pada sheet Isian kolom E tetap terbaca dan dipindahkan ke sheet ini saat ada penyimpanan berikutnya. */
 function kunciPemberi_(pemberi) {
@@ -1166,6 +1177,7 @@ function doPost(e) {
       ["pimpinan", "jurusan", "prodi"].forEach(t => Object.keys((b.data || {})[t] || {}).forEach(k => (b.data[t][k] || []).forEach(e => { if (!/^\d{18}$/.test(String(e.nip || "").replace(/\s+/g, ""))) tanpaNip++; })));
       if (tanpaNip) return out_({ ok: false, error: "Ada " + tanpaNip + " data pejabat tanpa NIP 18 digit. Muat ulang halaman Pejabat setelah login, lalu ulangi." });
       writePejabat_(b.data || {});
+      lengkapiAkunPimpinan_();
       log_("pejabat-simpan", "", "", "");
       return out_({ ok: true });
     }

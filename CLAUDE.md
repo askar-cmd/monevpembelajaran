@@ -21,5 +21,5 @@ Script (`apps-script/Code.gs`) + Google Sheet BasisData. Panduan lengkap: `READM
 ## Peran login (NIP pejabat yang sedang menjabat + PIN; PIN awal 123456 wajib diganti)
 
 Ketua Program Studi (isi instrumen) · Ketua Jurusan (dashboard jurusannya + catatan) · Direktur, Wakil
-Direktur I, Kepala Pusat Penjaminan Mutu (seluruh dashboard + catatan pimpinan) · Kapusbangdik (idem +
+Direktur I, Kepala Pusat Penjaminan Mutu, Kepala Pusat Penelitian dan Pengabdian kepada Masyarakat (seluruh dashboard + catatan pimpinan) · Kapusbangdik (idem +
 mencatat pergantian pejabat) · kunci admin darurat.
