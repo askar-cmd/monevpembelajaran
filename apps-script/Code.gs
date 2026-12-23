@@ -130,8 +130,11 @@ function getKoreksiSheet_() {
   return sh;
 }
 
-/* ---------------- pengumuman untuk Ketua Program Studi ---------------- */
-/* Sheet Pengumuman: satu baris per pengumuman. Sheet PengumumanBaca: satu baris per konfirmasi baca (tanpa NIP). */
+/* ---------------- pengumuman untuk Ketua Program Studi dan dosen ---------------- */
+/* Sheet Pengumuman: satu baris per pengumuman. Sheet PengumumanBaca: satu baris per konfirmasi baca (tanpa NIP).
+ * Kolom sasaran: "semua" (Ketua Program Studi semua prodi) atau "id1,id2" (Ketua Program Studi prodi terpilih);
+ * awalan "dosen" menambahkan semua dosen: "dosen" (hanya dosen), "dosen|semua", "dosen|id1,id2".
+ * Konfirmasi baca dosen dicatat dengan kunci "dosen:<NIDN>" di kolom prodiId; NIDN tidak pernah dikirim ke klien. */
 const KOLOM_PENGUMUMAN = ["id", "dibuat", "oleh", "judul", "isi", "sasaran", "berlakuSampai", "aktif", "diubah"];
 function getPengumumanSheet_() {
   const ss = SpreadsheetApp.getActive();
@@ -155,7 +158,10 @@ function bacaPengumuman_() {
   }
   return list;
 }
-function sasaranProdi_(p, prodiId) { return p.sasaran === "semua" || p.sasaran.split(",").indexOf(prodiId) >= 0; }
+function sasaranUrai_(s) { s = String(s || "semua"); const m = /^dosen(?:\|(.*))?$/.exec(s); return m ? { dosen: true, prodi: m[1] || "" } : { dosen: false, prodi: s }; }
+function sasaranProdi_(p, prodiId) { const s = sasaranUrai_(p.sasaran).prodi; return s === "semua" || (!!s && s.split(",").indexOf(prodiId) >= 0); }
+function sasaranDosen_(p) { return sasaranUrai_(p.sasaran).dosen; }
+const KUNCI_BACA_DOSEN = "dosen:";
 function berlaku_(p) { const t = Utilities.formatDate(new Date(), "Asia/Makassar", "yyyy-MM-dd"); return p.aktif && (!p.berlakuSampai || p.berlakuSampai >= t); }
 function daftarBaca_() {
   const v = getBacaSheet_().getDataRange().getValues(), m = {};
@@ -1089,9 +1095,31 @@ function doGet(e) {
         });
         return out_({ ok: true, role: "prodi", data: data });
       }
+      if (p.mode === "dosen") {
+        /* Dosen (NIDN + PIN): pengumuman berlaku yang ditujukan ke semua dosen + status baca */
+        const d = dosenAuth_(p.nip, p.pin);
+        if (!d) return out_({ ok: false, error: "NIDN/PIN dosen tidak valid" });
+        const kunci = KUNCI_BACA_DOSEN + d.nip;
+        const data = semua.filter(x => berlaku_(x) && sasaranDosen_(x)).map(x => {
+          const b = (baca[x.id] || []).find(r => r.prodiId === kunci);
+          return { id: x.id, dibuat: x.dibuat, oleh: x.oleh, judul: x.judul, isi: x.isi, berlakuSampai: x.berlakuSampai, dibaca: !!b, dibacaAt: b ? b.waktu : "" };
+        });
+        return out_({ ok: true, role: "dosen", data: data });
+      }
       const m = manajemen_(p);
       if (!m) return out_({ ok: false, error: "Silakan masuk terlebih dahulu" });
-      const data = semua.map(x => Object.assign({}, x, { berlaku: berlaku_(x), baca: baca[x.id] || [] }));
+      /* rekap baca dosen: nama dan homebase saja (NIDN tidak dikirim); dihitung terhadap dosen aktif */
+      const dosenAktif = semua.some(sasaranDosen_) ? bacaDosen_().filter(d => d.aktif) : [];
+      const data = semua.map(x => {
+        const semuaBaca = baca[x.id] || [], o = Object.assign({}, x, { berlaku: berlaku_(x), baca: semuaBaca.filter(r => r.prodiId.indexOf(KUNCI_BACA_DOSEN) !== 0) });
+        if (sasaranDosen_(x)) {
+          const waktu = {}; semuaBaca.forEach(r => { if (r.prodiId.indexOf(KUNCI_BACA_DOSEN) === 0) waktu[r.prodiId.slice(KUNCI_BACA_DOSEN.length)] = r.waktu; });
+          o.bacaDosen = { total: dosenAktif.length,
+            sudah: dosenAktif.filter(d => waktu[d.nip]).map(d => ({ nama: d.nama, homebase: d.homebase, waktu: waktu[d.nip] })),
+            belum: dosenAktif.filter(d => !waktu[d.nip]).map(d => ({ nama: d.nama, homebase: d.homebase })) };
+        }
+        return o;
+      });
       return out_({ ok: true, role: m.role, bolehUbah: m.role === "admin" || m.jabatanKey === "kapusbangdik", data: data });
     }
     const gm = getModul_(p); if (gm) return out_(gm);
@@ -1259,12 +1287,15 @@ function doPost(e) {
       const d = b.data || {}, judul = String(d.judul || "").trim(), isi = String(d.isi || "").trim();
       if (judul.length < 3 || judul.length > 200) return out_({ ok: false, error: "Judul pengumuman 3 s.d. 200 karakter" });
       if (isi.length < 3 || isi.length > 8000) return out_({ ok: false, error: "Isi pengumuman 3 s.d. 8000 karakter" });
+      /* d.sasaran: "semua" atau daftar prodiId (Ketua Program Studi; boleh kosong bila d.dosen); d.dosen: true = semua dosen */
+      const keDosen = d.dosen === true || d.dosen === "true";
       let sasaran = "semua";
       if (d.sasaran !== "semua") {
         const ids = PRODI.map(x => x[0]), pilih = (Array.isArray(d.sasaran) ? d.sasaran : String(d.sasaran || "").split(",")).map(x => String(x).trim()).filter(x => ids.indexOf(x) >= 0);
-        if (!pilih.length) return out_({ ok: false, error: "Pilih minimal satu program studi sasaran" });
+        if (!pilih.length && !keDosen) return out_({ ok: false, error: "Pilih minimal satu sasaran pembaca: semua dosen atau Ketua Program Studi" });
         sasaran = pilih.join(",");
       }
+      if (keDosen) sasaran = sasaran ? "dosen|" + sasaran : "dosen";
       const sampai = /^\d{4}-\d{2}-\d{2}$/.test(String(d.berlakuSampai || "")) ? String(d.berlakuSampai) : "";
       const sh = getPengumumanSheet_(), now = new Date().toISOString(), lama = d.id ? bacaPengumuman_().find(x => x.id === String(d.id)) : null;
       if (d.id && !lama) return out_({ ok: false, error: "Pengumuman tidak ditemukan" });
@@ -1287,6 +1318,18 @@ function doPost(e) {
       getPengumumanSheet_().getRange(x.baris, 8).setValue(!!b.aktif);
       log_(b.aktif ? "pengumuman-aktif" : "pengumuman-nonaktif", "", "", x.id);
       return out_({ ok: true });
+    }
+    if (b.action === "pengumumanBaca" && b.mode === "dosen") {
+      const dsn = dosenAuth_(b.nip, b.pin);
+      if (!dsn) return out_({ ok: false, error: "NIDN/PIN dosen tidak valid" });
+      const x = bacaPengumuman_().find(r => r.id === String(b.id || ""));
+      if (!x || !berlaku_(x) || !sasaranDosen_(x)) return out_({ ok: false, error: "Pengumuman tidak ditemukan atau sudah tidak berlaku" });
+      const kunci = KUNCI_BACA_DOSEN + dsn.nip, sudah = (daftarBaca_()[x.id] || []).find(r => r.prodiId === kunci);
+      if (sudah) return out_({ ok: true, waktu: sudah.waktu });
+      const now = new Date().toISOString();
+      getBacaSheet_().appendRow([x.id, kunci, dsn.nama, now]);
+      log_("pengumuman-baca-dosen", "", "", x.id);
+      return out_({ ok: true, waktu: now });
     }
     if (b.action === "pengumumanBaca") {
       if (!valid_(b.prodiId) || !checkPin_(b.prodiId, b.pin, b.nip)) return out_({ ok: false, error: "NIP/PIN tidak valid atau masa jabatan telah berakhir" });

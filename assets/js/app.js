@@ -86,7 +86,7 @@
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(5, 0, ["#/koreksi", "Koreksi Data"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin")) links.splice(6, 0, ["#/kontrol", "Kontrol Catatan"]);
     if (sesNav && (sesNav.jabatanKey === "kapusbangdik" || sesNav.jabatanKey === "admin") && Api.enabled()) links.splice(7, 0, ["#/akun", "Akun dan PIN"]);
-    if (sesNav && !isDosen && Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/pengumuman", "Pengumuman"]);
+    if (sesNav && Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/pengumuman", "Pengumuman"]);
     if (Api.enabled()) links.splice(links.findIndex(l => l[0] === "#/panduan"), 0, ["#/dokumen", "Pedoman dan Formulir"]);
     $("#nav").innerHTML = links.map(([h, t]) => `<a href="${h}" class="${route.startsWith(h.slice(1)) ? "on" : ""}">${t}</a>`).join("");
     const who = ses ? (ses.role === "prodi" ? (Data.prodi(ses.prodiId) || {}).nama : (ses.jabatan || "Pimpinan")) : (Api.enabled() ? "Belum masuk" : "Mode lokal");
@@ -763,7 +763,7 @@
     const hPath = h.split("?")[0];
     const qs = h.split("?")[1] || "";
     renderHeader(hPath);
-    /* pengumuman yang belum dibaca muncul sebagai jendela bagi Ketua Program Studi */
+    /* pengumuman yang belum dibaca muncul sebagai jendela bagi Ketua Program Studi dan dosen */
     setTimeout(() => { if (window.MONEV_PENGUMUMAN) window.MONEV_PENGUMUMAN.cekBaru(); }, 1200);
     const [, a, b] = hPath.split("/");
     window.scrollTo(0, 0);
