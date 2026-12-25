@@ -254,7 +254,7 @@
   function chartBase() {
     const ink = cssVar("--ink-2"), line = cssVar("--line");
     Chart.defaults.font.family = cssVar("--font") || "sans-serif"; Chart.defaults.color = ink; Chart.defaults.locale = "id-ID";
-    return { line, ink, kmk: cssVar("--kmk"), kmk2: cssVar("--kmk-100"), red: cssVar("--red"), amber: cssVar("--amber"), accent: cssVar("--accent"), green: cssVar("--green"), mute: cssVar("--mute") };
+    return { line, ink, kmk: cssVar("--kmk"), seri2: cssVar("--seri-2"), seri3: cssVar("--seri-3"), red: cssVar("--red"), amber: cssVar("--amber"), accent: cssVar("--accent"), green: cssVar("--green"), mute: cssVar("--mute") };
   }
   function drawDasborCharts(rows) {
     killCharts(); const k = chartBase();
@@ -263,7 +263,7 @@
     const grid = { color: k.line };
     charts.push(new Chart($("#chHadir"), { type: "bar", data: { labels, datasets: [
       { label: "Rata-rata", data: rows.map(r => r.m.mhsAvg), backgroundColor: k.kmk, borderRadius: 4 },
-      { label: "Mata kuliah terendah", data: rows.map(r => r.m.mhsMin), backgroundColor: k.accent, borderRadius: 4 },
+      { label: "Mata kuliah terendah", data: rows.map(r => r.m.mhsMin), backgroundColor: k.seri2, borderRadius: 4 },
       { type: "line", label: `Ambang ${A.kehadiranMhs}%`, data: rows.map(() => A.kehadiranMhs), borderColor: k.amber, borderDash: [5, 4], pointRadius: 0, borderWidth: 2 }] },
       options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { min: 70, max: 100, grid }, y: { ticks: { font: { weight: 600 } }, grid: { display: false } } }, plugins: { legend: { position: "bottom" }, tooltip } } }));
     charts.push(new Chart($("#chRasio"), { type: "bar", data: { labels, datasets: [
@@ -272,7 +272,7 @@
       options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { beginAtZero: true, grid }, y: { ticks: { font: { weight: 600 } }, grid: { display: false } } }, plugins: { legend: { position: "bottom" }, tooltip } } }));
     charts.push(new Chart($("#chIpk"), { type: "bar", data: { labels, datasets: [
       { label: "IPK", data: rows.map(r => r.m.ipkAvg), backgroundColor: k.kmk, borderRadius: 4 },
-      { label: "IPS", data: rows.map(r => r.m.ipsAvg), backgroundColor: k.kmk2, borderRadius: 4 }] },
+      { label: "IPS", data: rows.map(r => r.m.ipsAvg), backgroundColor: k.seri3, borderRadius: 4 }] },
       options: { maintainAspectRatio: false, scales: { y: { min: 2.5, max: 4, grid }, x: { ticks: { autoSkip: false, maxRotation: 0, font: { weight: 600 } }, grid: { display: false } } }, plugins: { legend: { position: "bottom" }, tooltip } } }));
     charts.push(new Chart($("#chPatuh"), { type: "bar", data: { labels, datasets: [
       { label: "Sesuai", data: rows.map(r => r.m.rps.s + r.m.eval.s), backgroundColor: k.green, stack: "a" },
@@ -469,7 +469,7 @@
       options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { min: Math.min(80, ...mhs.map(r => r[1] || 100)) - 2, max: 100, grid }, y: { ticks: { autoSkip: false, font: { size: 10 } }, grid: { display: false } } }, plugins: { legend: { display: false } } } }));
     const ipk = P.ipk || [];
     if ($("#cIpk")) charts.push(new Chart($("#cIpk"), { data: { labels: ipk.map(r => r.angkatan), datasets: [
-      { type: "bar", label: "IPS", data: ipk.map(r => r.ips), backgroundColor: k.kmk2, yAxisID: "y", borderRadius: 4 },
+      { type: "bar", label: "IPS", data: ipk.map(r => r.ips), backgroundColor: k.seri3, yAxisID: "y", borderRadius: 4 },
       { type: "bar", label: "IPK", data: ipk.map(r => r.ipk), backgroundColor: k.kmk, yAxisID: "y", borderRadius: 4 },
       { type: "line", label: "Try Out/Uji Kompetensi (%)", data: ipk.map(r => r.ukom), borderColor: k.accent, backgroundColor: k.accent, yAxisID: "y2", spanGaps: true, pointRadius: 5 }] },
       options: { maintainAspectRatio: false, scales: { y: { min: 2.5, max: 4, grid, title: { display: true, text: "IPS/IPK" } }, y2: { position: "right", min: 0, max: 100, grid: { display: false }, title: { display: true, text: "Uji Kompetensi (%)" } } }, plugins: { legend: { position: "bottom" } } } }));

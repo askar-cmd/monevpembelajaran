@@ -1,18 +1,18 @@
 /* Pemilih tema tampilan. Pilihan disimpan di peramban (localStorage) dan diterapkan lewat atribut
  * data-theme pada <html>; warna tiap tema didefinisikan di assets/css/style.css.
- * Bawaan = "Cerah Kemenkes" (light), juga pada perangkat bermode gelap. Tanpa atribut = "Otomatis"
+ * Bawaan = "Tosca Koral Kuning" (light), juga pada perangkat bermode gelap. Tanpa atribut = "Otomatis"
  * (mengikuti perangkat), hanya bila pengguna memilihnya. Bawaan ini juga ditulis di <head> index.html. */
 (function () {
   "use strict";
   const KUNCI = "monev.tema";
   const TEMA = [
-    { id: "light",  nama: "Cerah Kemenkes",  ket: "Warna bawaan, terang, nuansa tosca",          sw: ["#00716D", "#00A39D", "#F4FBFA"], bar: "#00716D" },
+    { id: "light",  nama: "Tosca Koral Kuning", ket: "Warna bawaan, terang",                     sw: ["#02B8AB", "#FD625E", "#F1C80E"], bar: "#01635C" },
     { id: "biru",   nama: "Biru Laut",       ket: "Terang, nuansa biru",                         sw: ["#17588F", "#1F6FB5", "#F4F9FE"], bar: "#17588F" },
     { id: "hijau",  nama: "Hijau Daun",      ket: "Terang, nuansa hijau",                        sw: ["#1F5F24", "#2E7D32", "#F5FBF5"], bar: "#1F5F24" },
     { id: "ungu",   nama: "Ungu Lavender",   ket: "Terang, nuansa ungu",                         sw: ["#523A94", "#6A4BB5", "#FAF8FE"], bar: "#523A94" },
     { id: "jingga", nama: "Jingga Hangat",   ket: "Terang, nuansa jingga",                       sw: ["#8F3A05", "#B84C08", "#FFFAF5"], bar: "#8F3A05" },
     { id: "dark",   nama: "Gelap",           ket: "Nyaman untuk ruangan redup",                  sw: ["#0D1C1C", "#2CC3BC", "#132726"], bar: "#004A46" },
-    { id: "auto",   nama: "Otomatis",        ket: "Mengikuti pengaturan terang/gelap perangkat", sw: ["#F4FBFA", "#00A39D", "#0D1C1C"], bar: "#00716D" }
+    { id: "auto",   nama: "Otomatis",        ket: "Mengikuti pengaturan terang/gelap perangkat", sw: ["#F5FCFC", "#02B8AB", "#0D1C1C"], bar: "#01635C" }
   ];
   const ADA = id => TEMA.some(t => t.id === id);
   const baca = () => { try { const v = localStorage.getItem(KUNCI); return ADA(v) ? v : "light"; } catch (e) { return "light"; } };
